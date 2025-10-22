@@ -1,0 +1,1940 @@
+---
+title: "Chandra_proteomics"
+author: "Giuseppe Barisano"
+date: "2025-08-12"
+output: html_document
+---
+```{r}
+# clear workspace variables
+rm(list = ls())
+# it means ctrl+L. clear window
+cat("\014")
+# close all plots
+graphics.off()
+#library(geomtextpath)
+library(tidyverse)
+library(clusterProfiler)
+library(org.Hs.eg.db)  # For human gene annotation
+library(STRINGdb)  # For protein interactions
+library(rbioapi)
+library(igraph)
+library(ggraph)
+library(tidygraph)
+library(ggplot2)
+library(ggforce)  # For drawing convex hulls
+library(dplyr)
+library(geomtextpath)
+library(cowplot)
+string_db <- STRINGdb$new(version="11.5", species=9606, score_threshold=400)
+```
+```{r}
+sessionInfo()
+```
+R version 4.3.3 (2024-02-29)
+Platform: x86_64-apple-darwin20 (64-bit)
+Running under: macOS Monterey 12.7.6
+
+Matrix products: default
+BLAS:   /System/Library/Frameworks/Accelerate.framework/Versions/A/Frameworks/vecLib.framework/Versions/A/libBLAS.dylib 
+LAPACK: /Library/Frameworks/R.framework/Versions/4.3-x86_64/Resources/lib/libRlapack.dylib;  LAPACK version 3.11.0
+
+Random number generation:
+ RNG:     Mersenne-Twister 
+ Normal:  Inversion 
+ Sample:  Rounding 
+ 
+locale:
+[1] en_US.UTF-8/en_US.UTF-8/en_US.UTF-8/C/en_US.UTF-8/en_US.UTF-8
+
+time zone: America/Los_Angeles
+tzcode source: internal
+
+attached base packages:
+[1] stats4    stats     graphics  grDevices utils     datasets  methods   base     
+
+other attached packages:
+ [1] cowplot_1.1.3          geomtextpath_0.1.5     ggforce_0.4.2          tidygraph_1.3.1       
+ [5] ggraph_2.2.1           igraph_2.0.3           rbioapi_0.8.1          STRINGdb_2.14.3       
+ [9] org.Hs.eg.db_3.18.0    AnnotationDbi_1.64.1   IRanges_2.36.0         S4Vectors_0.40.2      
+[13] Biobase_2.62.0         BiocGenerics_0.48.1    clusterProfiler_4.10.1 lubridate_1.9.3       
+[17] forcats_1.0.0          stringr_1.5.1          dplyr_1.1.4            purrr_1.0.2           
+[21] readr_2.1.5            tidyr_1.3.1            tibble_3.2.1           ggplot2_3.5.1         
+[25] tidyverse_2.0.0       
+
+loaded via a namespace (and not attached):
+  [1] RColorBrewer_1.1-3      rstudioapi_0.16.0       jsonlite_1.8.8          magrittr_2.0.3         
+  [5] farver_2.1.2            rmarkdown_2.27          fs_1.6.4                zlibbioc_1.48.2        
+  [9] vctrs_0.6.5             memoise_2.0.1           RCurl_1.98-1.14         ggtree_3.10.1          
+ [13] htmltools_0.5.8.1       curl_5.2.1              plotrix_3.8-4           cellranger_1.1.0       
+ [17] gridGraphics_0.5-1      KernSmooth_2.23-24      gsubfn_0.7              plyr_1.8.9             
+ [21] cachem_1.1.0            lifecycle_1.0.4         pkgconfig_2.0.3         Matrix_1.6-5           
+ [25] R6_2.5.1                fastmap_1.2.0           gson_0.1.0              GenomeInfoDbData_1.2.11
+ [29] digest_0.6.35           aplot_0.2.3             enrichplot_1.22.0       colorspace_2.1-0       
+ [33] patchwork_1.2.0         chron_2.3-62            textshaping_0.4.0       RSQLite_2.3.6          
+ [37] labeling_0.4.3          fansi_1.0.6             timechange_0.3.0        httr_1.4.7             
+ [41] polyclip_1.10-7         compiler_4.3.3          bit64_4.0.5             withr_3.0.0            
+ [45] BiocParallel_1.36.0     viridis_0.6.5           DBI_1.2.2               gplots_3.2.0           
+ [49] MASS_7.3-60.0.1         HDO.db_0.99.1           gtools_3.9.5            caTools_1.18.3         
+ [53] tools_4.3.3             ape_5.8                 scatterpie_0.2.4        glue_1.7.0             
+ [57] nlme_3.1-164            GOSemSim_2.28.1         grid_4.3.3              shadowtext_0.1.4       
+ [61] reshape2_1.4.4          fgsea_1.28.0            generics_0.1.3          gtable_0.3.5           
+ [65] tzdb_0.4.0              data.table_1.15.4       hms_1.1.3               utf8_1.2.4             
+ [69] XVector_0.42.0          ggrepel_0.9.5           pillar_1.9.0            yulab.utils_0.1.7      
+ [73] splines_4.3.3           tweenr_2.0.3            treeio_1.26.0           lattice_0.22-6         
+ [77] bit_4.0.5               tidyselect_1.2.1        GO.db_3.18.0            Biostrings_2.70.3      
+ [81] knitr_1.45              gridExtra_2.3           sqldf_0.4-11            xfun_0.44              
+ [85] graphlayouts_1.2.1      proto_1.0.0             stringi_1.8.4           lazyeval_0.2.2         
+ [89] ggfun_0.1.6             yaml_2.3.8              evaluate_0.23           codetools_0.2-20       
+ [93] qvalue_2.34.0           hash_2.2.6.3            ggplotify_0.1.2         cli_3.6.2              
+ [97] systemfonts_1.1.0       munsell_0.5.1           readxl_1.4.3            Rcpp_1.0.12            
+[101] GenomeInfoDb_1.38.8     png_0.1-8               parallel_4.3.3          blob_1.2.4             
+[105] DOSE_3.28.2             bitops_1.0-7            viridisLite_0.4.2       tidytree_0.4.6         
+[109] scales_1.3.0            crayon_1.5.2            rlang_1.1.3             fastmatch_1.1-6        
+[113] KEGGREST_1.42.0  
+```{r}
+write.csv(do.call(rbind, lapply(names(sessionInfo()$otherPkgs), function(pkg) {
+  x <- info[[pkg]]
+  url_field <- grep("url", names(x), ignore.case = TRUE, value = TRUE)
+  rep_field <- grep("repository", names(x), ignore.case = TRUE, value = TRUE)
+  data.frame(
+    Package = paste0(pkg, " v",x$Version),
+    Repository=if (length(rep_field) > 0) x[[rep_field[1]]] else NA,
+    URL = if (length(url_field) > 0) x[[url_field[1]]] else NA,
+    stringsAsFactors = FALSE
+  )
+})),"packages.csv",quote=T,row.names=F)
+```
+
+```{r}
+data=readxl::read_excel("proteomic_data.xlsx",sheet = 2)
+```
+#STRINGPLOTS
+##PROTEOME ONLY
+###A. Sensory neurons 11fa (disease) vs 3c7 (control)
+```{r}
+df=data[abs(data$`log2fc Neu 11FA DMSO - 3C7 DMSO`)>0.5849 & data$`minus log10p Neu 11FA DMSO - 3C7 DMSO`>1.3 & is.na(data$`Mitocarta protein name`),c("log2fc Neu 11FA DMSO - 3C7 DMSO","minus log10p Neu 11FA DMSO - 3C7 DMSO","Gene names")] 
+entrez_dep <- mapIds(org.Hs.eg.db, keys = df$`Gene names`, column = "ENTREZID", keytype = "SYMBOL", multiVals = "first")
+colnames(df)=c("log2FC","pval","gene")
+# Perform GO enrichment analysis
+ego_dep <- enrichGO(gene = entrez_dep, OrgDb = org.Hs.eg.db, keyType = "ENTREZID", ont = "ALL", pvalueCutoff = 0.05)
+# Plot results
+barplot(ego_dep, showCategory = 10)
+dotplot(ego_dep)
+#assign each protein in dep to the top GO term
+dep_classes <- ego_dep@result %>%
+  separate_rows(geneID, sep = "/") %>%
+  mutate(geneID = as.numeric(geneID)) %>%
+  filter(geneID %in% ego_dep@gene) %>%
+  group_by(geneID) %>%
+  slice_min(order_by = p.adjust, n = 1) %>%
+  ungroup() %>%
+  dplyr::select(entrez_dep=geneID,Ontology=ONTOLOGY,GOterm=ID,description=Description)
+dep_classes_top=dep_classes[dep_classes$description %in% ego_dep@result$Description[order(ego_dep@result$p.adjust)][1:10],]
+dep_classes_top=merge(cbind(entrez_dep,df),dep_classes_top)
+dep_classes_top=dep_classes_top[dep_classes_top$description!="melanosome",] #they 16 are all duplicated in pigment granule
+dep_classes_top$description[dep_classes_top$description=="ficolin-1-rich granule lumen"]="ficolin-1-rich granule"
+mapped_dep <- string_db$map(data.frame(dep_classes_top), "gene",  removeUnmappedRows = TRUE)
+
+#rbioapi
+proteins_mapped <- rba_string_map_ids(ids = dep_classes_top$gene,species = 9606)
+#network (interactions only among the proteins in our network)
+int_net <- rba_string_interactions_network(ids = proteins_mapped$stringId,
+                                          species = 9606,
+                                         required_score = 500)
+dep_classes_top=merge(data.frame(stringid=unique(c(int_net$stringId_A,int_net$stringId_B)),gene=unique(c(int_net$preferredName_A,int_net$preferredName_B))),dep_classes_top,all=T)
+
+# Convert to igraph
+edges=data.frame(from=int_net$stringId_A,to=int_net$stringId_B)
+nodes=dep_classes_top[!is.na(dep_classes_top$stringid),c("stringid","description","log2FC")]
+graph <- graph_from_data_frame(edges, vertices = nodes)
+
+# Convert to tidygraph for easier plotting
+graph_tbl <- tidygraph::as_tbl_graph(graph) %>%
+  mutate(description = as.factor(description))
+
+# Determine cluster centers in a circular pattern
+n_clusters <- length(unique(nodes$description))
+cluster_positions <- tibble(
+  description = unique(nodes$description),
+  cluster_angle = seq(0, 2 * pi, length.out = n_clusters + 1)[-1],  # Equally spaced angles
+  cluster_x = cos(cluster_angle) * 10,  # Radius of 10
+  cluster_y = sin(cluster_angle) * 10
+)
+
+# Compute node layout: Assign nodes within their cluster's vicinity
+set.seed(123)  # Ensures reproducibility
+layout <- create_layout(graph_tbl, layout = "circle") %>%
+  left_join(cluster_positions, by = "description") %>%
+  mutate(
+    x = cluster_x + runif(n(), -2, 2),  # Spread nodes near their cluster center
+    y = cluster_y + runif(n(), -2, 2)
+  )
+
+# Compute ellipse sizes based on cluster spread
+ellipse_params <- layout %>%
+  group_by(description) %>%
+  summarise(
+    center_x = mean(x),
+    center_y = mean(y),
+    width = max(x) - min(x) + 2,  # Add padding
+    height = max(y) - min(y) + 2
+  )
+
+# Adjust cluster label positions slightly outward in a circular layout
+cluster_labels <- ellipse_params %>%
+  mutate(
+    label_x = center_x * 1.2,  # Push labels outward
+    label_y = center_y * 1.2,
+    angle = atan2(label_y, label_x) * (180 / pi)  # Convert to degrees for text rotation
+  )
+cluster_labels$label_y[order(cluster_labels$label_y)][1:2]=cluster_labels$label_y[order(cluster_labels$label_y)][1:2]-2
+cluster_labels$label_y[order(cluster_labels$label_y)][5:6]=cluster_labels$label_y[order(cluster_labels$label_y)][5:6]+2
+cluster_labels$label_y[order(cluster_labels$label_y)][3:4]=cluster_labels$label_y[order(cluster_labels$label_y)][3:4]+3
+cluster_labels$description[cluster_labels$description %in% c("proteasome complex","endoplasmic reticulum protein-containing complex")]=c("endoplasmic\nreticulum","proteasome")
+cluster_labels$label_x[cluster_labels$description=="cadherin binding"]=cluster_labels$label_x[cluster_labels$description=="cadherin binding"]+3
+cluster_labels$label_x[cluster_labels$description=="proteasome"]=cluster_labels$label_x[cluster_labels$description=="proteasome"]-3
+cluster_labels$label_x[cluster_labels$description=="endoplasmic\nreticulum"]=cluster_labels$label_x[cluster_labels$description=="endoplasmic\nreticulum"]-2
+cluster_labels$label_y[cluster_labels$description=="endoplasmic\nreticulum"]=cluster_labels$label_y[cluster_labels$description=="endoplasmic\nreticulum"]+2
+cluster_labels$label_x[cluster_labels$description=="ficolin-1-rich granule"]=cluster_labels$label_x[cluster_labels$description=="ficolin-1-rich granule"]+2
+cluster_labels$label_x[cluster_labels$description=="spliceosomal complex"]=cluster_labels$label_x[cluster_labels$description=="spliceosomal complex"]+2
+
+# Define colors for clusters
+cluster_colors <- setNames(c("#FFC0CB", "#ADD8E6", "#90EE90","purple","yellow","brown","gray"), levels(layout$description))
+
+# Plot the network
+ggraph(layout) +
+  # Background clusters
+  #geom_mark_hull(aes(x, y, group = description, fill = description),alpha = 0.2, color = NA, concavity = 5) +
+  geom_ellipse(data = ellipse_params, aes(x0 = center_x, y0 = center_y, a = width / 2, b = height / 2, fill = description, angle = 0),
+               alpha = 0.2, color = NA) +
+  scale_fill_manual(values = cluster_colors,guide="none") +
+
+  # Edges
+  geom_edge_link(color = "gray70", alpha = 0.2) +
+
+  # Nodes
+  geom_node_point(aes(color = log2FC), size = 6) +
+  scale_color_gradient2(low = "blue", mid = "white", high = "red", midpoint = 0,trans=scales::pseudo_log_trans(sigma = 1)) +
+
+  # Node labels
+  #geom_node_text(aes(label = name), vjust = -1.2, size = 5) +
+
+  # Cluster labels (placed at cluster centers)
+  #geom_text(data = cluster_positions, aes(x = cluster_x, y = cluster_y, label = description),fontface = "bold", size = 6, color = "black") +
+  #geom_text(data = cluster_labels, aes(x = label_x, y = label_y, label = description, angle = angle),fontface = "bold", size = 6, color = "black", hjust = 0.5) +
+  geom_text(data = cluster_labels, aes(x = label_x, y = label_y, label = description),fontface = "bold", size = 5, color = "black", hjust = 0.5) +
+  theme_void() +
+  theme(legend.position = "right",plot.title = element_text(hjust = 0.5),
+        panel.background = element_rect(fill = "white", color = NA),  # Set background to white
+        plot.background = element_rect(fill = "white", color = NA)) +  # Set background to white)) +
+  ggtitle("Sensory Neurons - 11FA vs 3C7")
+ggsave("Neuron_11FAvs3C_PPI.png",width = 8,height = 8)
+write.csv(dep_classes_top,"Neuron_11FAvs3C_PPI.csv",row.names = F,quote = F)
+```
+###B. Fibroblasts (F90B is the disease line and GM01650 is the control line)
+```{r}
+df=data[abs(data$`log2fc Fibro F90B-GM1650`)>0.5 & data$`minus log10p Fibro F90B vs GM1650`>1.3 & is.na(data$`Mitocarta protein name`),c("minus log10p Fibro F90B vs GM1650","log2fc Fibro F90B-GM1650","Gene names")] 
+entrez_dep <- mapIds(org.Hs.eg.db, keys = df$`Gene names`, column = "ENTREZID", keytype = "SYMBOL", multiVals = "first")
+colnames(df)=c("pval","log2FC","gene")
+# Perform GO enrichment analysis
+ego_dep <- enrichGO(gene = entrez_dep, OrgDb = org.Hs.eg.db, keyType = "ENTREZID", ont = "ALL", pvalueCutoff = 0.05)
+# Plot results
+barplot(ego_dep, showCategory = 10)
+dotplot(ego_dep)
+#assign each protein in dep to the top GO term
+dep_classes <- ego_dep@result %>%
+  separate_rows(geneID, sep = "/") %>%
+  mutate(geneID = as.numeric(geneID)) %>%
+  filter(geneID %in% ego_dep@gene) %>%
+  group_by(geneID) %>%
+  slice_min(order_by = p.adjust, n = 1) %>%
+  ungroup() %>%
+  dplyr::select(entrez_dep=geneID,Ontology=ONTOLOGY,GOterm=ID,description=Description)
+dep_classes_top=dep_classes[dep_classes$description %in% ego_dep@result$Description[order(ego_dep@result$p.adjust)][1:10],]
+dep_classes_top=merge(cbind(entrez_dep,df),dep_classes_top)
+table(dep_classes_top$gene[dep_classes_top$description=="nucleoside phosphate biosynthetic process"] %in% dep_classes_top$gene[dep_classes_top$description=="nucleotide biosynthetic process"])
+dep_classes_top=dep_classes_top[dep_classes_top$description!="nucleoside phosphate biosynthetic process",]
+table(dep_classes_top$gene[dep_classes_top$description==	
+"ribonucleotide metabolic process"] %in% dep_classes_top$gene[dep_classes_top$description=="ribose phosphate metabolic process"])
+dep_classes_top=dep_classes_top[dep_classes_top$description!="ribose phosphate metabolic process",]
+dep_classes_top=dep_classes_top[!duplicated(dep_classes_top$gene),]
+dep_classes_top$description[grepl("metabolic",dep_classes_top$description)]="nucleotide metabolic process"
+dep_classes_top$description[grepl("establishment",dep_classes_top$description)]="protein localization to organelle"
+dep_classes_top$description=gsub("protein-containing ","",dep_classes_top$description)
+dep_classes_top$description[grepl("transport",dep_classes_top$description)]="nucleocytoplasmic transport"
+
+mapped_dep <- string_db$map(data.frame(dep_classes_top), "gene",  removeUnmappedRows = TRUE)
+
+#rbioapi
+proteins_mapped <- rba_string_map_ids(ids = dep_classes_top$gene,species = 9606)
+#network (interactions only among the proteins in our network)
+int_net <- rba_string_interactions_network(ids = proteins_mapped$stringId,
+                                          species = 9606,
+                                         required_score = 500)
+dep_classes_top=merge(data.frame(stringid=unique(c(int_net$stringId_A,int_net$stringId_B)),gene=unique(c(int_net$preferredName_A,int_net$preferredName_B))),dep_classes_top,all=T)
+
+# Convert to igraph
+edges=data.frame(from=int_net$stringId_A,to=int_net$stringId_B)
+nodes=dep_classes_top[!is.na(dep_classes_top$stringid),c("stringid","description","log2FC")]
+graph <- graph_from_data_frame(edges, vertices = nodes)
+
+# Convert to tidygraph for easier plotting
+graph_tbl <- tidygraph::as_tbl_graph(graph) %>%
+  mutate(description = as.factor(description))
+
+# Determine cluster centers in a circular pattern
+n_clusters <- length(unique(nodes$description))
+cluster_positions <- tibble(
+  description = unique(nodes$description),
+  cluster_angle = seq(0, 2 * pi, length.out = n_clusters + 1)[-1],  # Equally spaced angles
+  cluster_x = cos(cluster_angle) * 10,  # Radius of 10
+  cluster_y = sin(cluster_angle) * 10
+)
+
+# Compute node layout: Assign nodes within their cluster's vicinity
+set.seed(123)  # Ensures reproducibility
+layout <- create_layout(graph_tbl, layout = "circle") %>%
+  left_join(cluster_positions, by = "description") %>%
+  mutate(
+    x = cluster_x + runif(n(), -2, 2),  # Spread nodes near their cluster center
+    y = cluster_y + runif(n(), -2, 2)
+  )
+
+# Compute ellipse sizes based on cluster spread
+ellipse_params <- layout %>%
+  group_by(description) %>%
+  summarise(
+    center_x = mean(x),
+    center_y = mean(y),
+    width = max(x) - min(x) + 2,  # Add padding
+    height = max(y) - min(y) + 2
+  )
+
+# Adjust cluster label positions slightly outward in a circular layout
+cluster_labels <- ellipse_params %>%
+  mutate(
+    label_x = center_x * 1.2,  # Push labels outward
+    label_y = center_y * 1.2,
+    angle = atan2(label_y, label_x) * (180 / pi)  # Convert to degrees for text rotation
+  )
+cluster_labels$label_y[order(cluster_labels$label_y)][1:2]=cluster_labels$label_y[order(cluster_labels$label_y)][1:2]-6
+cluster_labels$label_y[order(cluster_labels$label_y)][5:6]=cluster_labels$label_y[order(cluster_labels$label_y)][5:6]-4
+cluster_labels$label_x[cluster_labels$description %in% c("mitochondrial complex","nucleotide biosynthetic process")]=cluster_labels$label_x[cluster_labels$description %in% c("mitochondrial complex","nucleotide biosynthetic process")]+6
+cluster_labels$label_y[order(cluster_labels$label_y)][3:4]=cluster_labels$label_y[order(cluster_labels$label_y)][3:4]-7
+cluster_labels$label_x[order(cluster_labels$label_y)][3:4]=cluster_labels$label_x[order(cluster_labels$label_y)][3:4]-2
+cluster_labels$label_y[cluster_labels$description=="integrin-mediated signaling pathway"]=cluster_labels$label_y[cluster_labels$description=="integrin-mediated signaling pathway"]-4
+cluster_labels$label_x[cluster_labels$description %in% c("integrin-mediated signaling pathway","protein localization to nucleus")]=cluster_labels$label_x[cluster_labels$description %in% c("integrin-mediated signaling pathway","protein localization to nucleus")]+2
+cluster_labels$label_x[cluster_labels$description=="sterol biosynthetic process"]=cluster_labels$label_x[cluster_labels$description=="sterol biosynthetic process"]+8
+cluster_labels$label_y[cluster_labels$description=="sterol biosynthetic process"]=cluster_labels$label_y[cluster_labels$description=="sterol biosynthetic process"]+1
+
+# Define colors for clusters
+cluster_colors <- setNames(c("#FFC0CB", "#ADD8E6", "#90EE90","purple","yellow","brown"), levels(layout$description))
+
+# Plot the network
+ggraph(layout) +
+  # Background clusters
+  #geom_mark_hull(aes(x, y, group = description, fill = description),alpha = 0.2, color = NA, concavity = 5) +
+  geom_ellipse(data = ellipse_params, aes(x0 = center_x, y0 = center_y, a = width / 2, b = height / 2, fill = description, angle = 0),
+               alpha = 0.2, color = NA) +
+  scale_fill_manual(values = cluster_colors,guide="none") +
+
+  # Edges
+  geom_edge_link(color = "gray70", alpha = 0.2) +
+
+  # Nodes
+  geom_node_point(aes(color = log2FC), size = 6) +
+  scale_color_gradient2(low = "blue", mid = "white", high = "red", midpoint = 0,transform = scales::pseudo_log_trans(sigma = 1)) +
+
+  # Node labels
+  #geom_node_text(aes(label = name), vjust = -1.2, size = 5) +
+
+  # Cluster labels (placed at cluster centers)
+  #geom_text(data = cluster_positions, aes(x = cluster_x, y = cluster_y, label = description),fontface = "bold", size = 6, color = "black") +
+  #geom_text(data = cluster_labels, aes(x = label_x, y = label_y, label = description, angle = angle),fontface = "bold", size = 6, color = "black", hjust = 0.5) +
+  geom_text(data = cluster_labels, aes(x = label_x-2, y = label_y+4, label = description),fontface = "bold", size = 5, color = "black", hjust = 0.5) +
+  theme_void() +
+  theme(legend.position = "right",plot.title = element_text(hjust = 0.5),
+        panel.background = element_rect(fill = "white", color = NA),  # Set background to white
+        plot.background = element_rect(fill = "white", color = NA)) +  # Set background to white)) +
+  ggtitle("Fibroblast - F90B vs GM01650")
+ggsave("Fibro_F90BvsGM01650_PPI.png",width = 8,height = 8)
+write.csv(dep_classes_top,"Fibro_F90BvsGM01650_PPI.csv",row.names = F,quote = F)
+```
+###C. Cardiomyocyte 11fa (disease) vs 3c7 (control)
+```{r}
+df=data[abs(data$`log2FC CM 11fa dmso - 3C7 dmso`)>0.5 & data$`minus log10 p CM 11FA dmso vs 3c7 dmso`>1.3  & is.na(data$`Mitocarta protein name`),c("minus log10 p CM 11FA dmso vs 3c7 dmso","log2FC CM 11fa dmso - 3C7 dmso","Gene names")] 
+entrez_dep <- mapIds(org.Hs.eg.db, keys = df$`Gene names`, column = "ENTREZID", keytype = "SYMBOL", multiVals = "first")
+colnames(df)=c("pval","log2FC","gene")
+# Perform GO enrichment analysis
+ego_dep <- enrichGO(gene = entrez_dep, OrgDb = org.Hs.eg.db, keyType = "ENTREZID", ont = "ALL", pvalueCutoff = 0.05)
+# Plot results
+barplot(ego_dep, showCategory = 10)
+dotplot(ego_dep)
+#assign each protein in dep to the top GO term
+dep_classes <- ego_dep@result %>%
+  separate_rows(geneID, sep = "/") %>%
+  mutate(geneID = as.numeric(geneID)) %>%
+  filter(geneID %in% ego_dep@gene) %>%
+  group_by(geneID) %>%
+  slice_min(order_by = p.adjust, n = 1) %>%
+  ungroup() %>%
+  dplyr::select(entrez_dep=geneID,Ontology=ONTOLOGY,GOterm=ID,description=Description)
+dep_classes_top=dep_classes[dep_classes$description %in% ego_dep@result$Description[order(ego_dep@result$p.adjust)][1:10],]
+dep_classes_top=merge(cbind(entrez_dep,df),dep_classes_top)
+
+mapped_dep <- string_db$map(data.frame(dep_classes_top), "gene",  removeUnmappedRows = TRUE)
+
+#rbioapi
+proteins_mapped <- rba_string_map_ids(ids = dep_classes_top$gene,species = 9606)
+#network (interactions only among the proteins in our network)
+int_net <- rba_string_interactions_network(ids = proteins_mapped$stringId,
+                                          species = 9606,
+                                         required_score = 500)
+dep_classes_top=merge(data.frame(stringid=unique(c(int_net$stringId_A,int_net$stringId_B)),gene=unique(c(int_net$preferredName_A,int_net$preferredName_B))),dep_classes_top,all=T)
+
+# Convert to igraph
+edges=data.frame(from=int_net$stringId_A,to=int_net$stringId_B)
+nodes=dep_classes_top[!is.na(dep_classes_top$stringid),c("stringid","description","log2FC")]
+graph <- graph_from_data_frame(edges, vertices = nodes)
+
+# Convert to tidygraph for easier plotting
+graph_tbl <- tidygraph::as_tbl_graph(graph) %>%
+  mutate(description = as.factor(description))
+
+# Determine cluster centers in a circular pattern
+n_clusters <- length(unique(nodes$description))
+cluster_positions <- tibble(
+  description = unique(nodes$description),
+  cluster_angle = seq(0, 2 * pi, length.out = n_clusters + 1)[-1],  # Equally spaced angles
+  cluster_x = cos(cluster_angle) * 10,  # Radius of 10
+  cluster_y = sin(cluster_angle) * 10
+)
+
+# Compute node layout: Assign nodes within their cluster's vicinity
+set.seed(123)  # Ensures reproducibility
+layout <- create_layout(graph_tbl, layout = "circle") %>%
+  left_join(cluster_positions, by = "description") %>%
+  mutate(
+    x = cluster_x + runif(n(), -2, 2),  # Spread nodes near their cluster center
+    y = cluster_y + runif(n(), -2, 2)
+  )
+
+# Compute ellipse sizes based on cluster spread
+ellipse_params <- layout %>%
+  group_by(description) %>%
+  summarise(
+    center_x = mean(x),
+    center_y = mean(y),
+    width = max(x) - min(x) + 2,  # Add padding
+    height = max(y) - min(y) + 2
+  )
+
+# Adjust cluster label positions slightly outward in a circular layout
+cluster_labels <- ellipse_params %>%
+  mutate(
+    label_x = center_x * 1.2,  # Push labels outward
+    label_y = center_y * 1.2,
+    angle = atan2(label_y, label_x) * (180 / pi)  # Convert to degrees for text rotation
+  )
+cluster_labels$label_y[order(cluster_labels$label_y)][1:2]=cluster_labels$label_y[order(cluster_labels$label_y)][1:2]-6
+cluster_labels$label_y[order(cluster_labels$label_y)][5:6]=cluster_labels$label_y[order(cluster_labels$label_y)][5:6]-4
+cluster_labels$label_y[order(cluster_labels$label_y)][3:4]=cluster_labels$label_y[order(cluster_labels$label_y)][3:4]-7
+cluster_labels$label_x[order(cluster_labels$label_y)][3:4]=cluster_labels$label_x[order(cluster_labels$label_y)][3:4]-2
+
+cluster_labels$label_x[cluster_labels$description=="cadherin binding"]=cluster_labels$label_x[cluster_labels$description=="cadherin binding"]+2
+cluster_labels$label_x[cluster_labels$description=="contractile fiber"]=cluster_labels$label_x[cluster_labels$description=="contractile fiber"]+6
+cluster_labels$label_y[cluster_labels$description=="contractile fiber"]=cluster_labels$label_y[cluster_labels$description=="contractile fiber"]-1
+cluster_labels$label_x[cluster_labels$description=="actin binding"]=cluster_labels$label_x[cluster_labels$description=="actin binding"]+2
+cluster_labels$label_y[cluster_labels$description=="actin binding"]=cluster_labels$label_y[cluster_labels$description=="actin binding"]+4
+cluster_labels$label_x[cluster_labels$description=="cadherin binding"]=cluster_labels$label_x[cluster_labels$description=="cadherin binding"]-1
+cluster_labels$label_y[cluster_labels$description %in% c("cadherin binding")]=cluster_labels$label_y[cluster_labels$description %in% c("cadherin binding")]+6
+
+# Define colors for clusters
+cluster_colors <- setNames(c("#FFC0CB", "#ADD8E6", "#90EE90","purple","yellow","brown"), levels(layout$description))
+
+# Plot the network
+ggraph(layout) +
+  # Background clusters
+  #geom_mark_hull(aes(x, y, group = description, fill = description),alpha = 0.2, color = NA, concavity = 5) +
+  geom_ellipse(data = ellipse_params, aes(x0 = center_x, y0 = center_y, a = width / 2, b = height / 2, fill = description, angle = 0),
+               alpha = 0.2, color = NA) +
+  scale_fill_manual(values = cluster_colors,guide="none") +
+
+  # Edges
+  geom_edge_link(color = "gray70", alpha = 0.2) +
+
+  # Nodes
+  geom_node_point(aes(color = log2FC), size = 6) +
+  scale_color_gradient2(low = "blue", mid = "white", high = "red", midpoint = 0,transform = scales::pseudo_log_trans(sigma = 1)) +
+
+  # Node labels
+  #geom_node_text(aes(label = name), vjust = -1.2, size = 5) +
+
+  # Cluster labels (placed at cluster centers)
+  #geom_text(data = cluster_positions, aes(x = cluster_x, y = cluster_y, label = description),fontface = "bold", size = 6, color = "black") +
+  #geom_text(data = cluster_labels, aes(x = label_x, y = label_y, label = description, angle = angle),fontface = "bold", size = 6, color = "black", hjust = 0.5) +
+  geom_text(data = cluster_labels, aes(x = label_x-2, y = label_y+4, label = description),fontface = "bold", size = 5, color = "black", hjust = 0.5) +
+  theme_void() +
+  theme(legend.position = "right",plot.title = element_text(hjust = 0.5),
+        panel.background = element_rect(fill = "white", color = NA),  # Set background to white
+        plot.background = element_rect(fill = "white", color = NA)) +  # Set background to white)) +
+  ggtitle("Cardiomyocyte - 11FA vs 3C7")
+ggsave("Cardiomyocyte_11FAvs3C_PPI.png_PPI.png",width = 8,height = 8)
+write.csv(dep_classes_top,"Cardiomyocyte_11FAvs3C_PPI.csv",row.names = F,quote = F)
+```
+##MITO ONLY
+###A. Sensory neurons 11fa (disease) vs 3c7 (control)
+```{r}
+df=data[abs(data$`log2fc Neu 11FA DMSO - 3C7 DMSO`)>0.5849 & data$`minus log10p Neu 11FA DMSO - 3C7 DMSO`>1.3 & !is.na(data$`Mitocarta protein name`),c("log2fc Neu 11FA DMSO - 3C7 DMSO","minus log10p Neu 11FA DMSO - 3C7 DMSO","Gene names")] 
+entrez_dep <- mapIds(org.Hs.eg.db, keys = df$`Gene names`, column = "ENTREZID", keytype = "SYMBOL", multiVals = "first")
+colnames(df)=c("log2FC","pval","gene")
+# Perform GO enrichment analysis
+ego_dep <- enrichGO(gene = entrez_dep, OrgDb = org.Hs.eg.db, keyType = "ENTREZID", ont = "ALL", pvalueCutoff = 0.05)
+# Plot results
+barplot(ego_dep, showCategory = 10)
+dotplot(ego_dep)
+#assign each protein in dep to the top GO term
+dep_classes <- ego_dep@result %>%
+  separate_rows(geneID, sep = "/") %>%
+  mutate(geneID = as.numeric(geneID)) %>%
+  filter(geneID %in% ego_dep@gene) %>%
+  group_by(geneID) %>%
+  slice_min(order_by = p.adjust, n = 1) %>%
+  ungroup() %>%
+  dplyr::select(entrez_dep=geneID,Ontology=ONTOLOGY,GOterm=ID,description=Description)
+dep_classes_top=dep_classes[dep_classes$description %in% ego_dep@result$Description[order(ego_dep@result$p.adjust)][1:10],]
+dep_classes_top=merge(cbind(entrez_dep,df),dep_classes_top)
+dep_classes_top$description=gsub("organelle ","",dep_classes_top$description)
+dep_classes_top=dep_classes_top[!duplicated(dep_classes_top$gene),]
+dep_classes_top$description[dep_classes_top$description=="mitochondrial protein-containing complex"]="mitochondrial\nprotein-containing\ncomplex"
+
+mapped_dep <- string_db$map(data.frame(dep_classes_top), "gene",  removeUnmappedRows = TRUE)
+
+#rbioapi
+proteins_mapped <- rba_string_map_ids(ids = dep_classes_top$gene,species = 9606)
+#network (interactions only among the proteins in our network)
+int_net <- rba_string_interactions_network(ids = proteins_mapped$stringId,
+                                          species = 9606,
+                                         required_score = 500)
+dep_classes_top=merge(data.frame(stringid=unique(c(int_net$stringId_A,int_net$stringId_B)),gene=unique(c(int_net$preferredName_A,int_net$preferredName_B))),dep_classes_top,all=T)
+
+# Convert to igraph
+edges=data.frame(from=int_net$stringId_A,to=int_net$stringId_B)
+nodes=dep_classes_top[!is.na(dep_classes_top$stringid),c("stringid","description","log2FC")]
+graph <- graph_from_data_frame(edges, vertices = nodes)
+
+# Convert to tidygraph for easier plotting
+graph_tbl <- tidygraph::as_tbl_graph(graph) %>%
+  mutate(description = as.factor(description))
+
+# Determine cluster centers in a circular pattern
+n_clusters <- length(unique(nodes$description))
+cluster_positions <- tibble(
+  description = unique(nodes$description),
+  cluster_angle = seq(0, 2 * pi, length.out = n_clusters + 1)[-1],  # Equally spaced angles
+  cluster_x = cos(cluster_angle) * 10,  # Radius of 10
+  cluster_y = sin(cluster_angle) * 10
+)
+
+# Compute node layout: Assign nodes within their cluster's vicinity
+set.seed(123)  # Ensures reproducibility
+layout <- create_layout(graph_tbl, layout = "circle") %>%
+  left_join(cluster_positions, by = "description") %>%
+  mutate(
+    x = cluster_x + runif(n(), -2, 2),  # Spread nodes near their cluster center
+    y = cluster_y + runif(n(), -2, 2)
+  )
+
+# Compute ellipse sizes based on cluster spread
+ellipse_params <- layout %>%
+  group_by(description) %>%
+  summarise(
+    center_x = mean(x),
+    center_y = mean(y),
+    width = max(x) - min(x) + 2,  # Add padding
+    height = max(y) - min(y) + 2
+  )
+
+# Adjust cluster label positions slightly outward in a circular layout
+cluster_labels <- ellipse_params %>%
+  mutate(
+    label_x = center_x * 1.2,  # Push labels outward
+    label_y = center_y * 1.2,
+    angle = atan2(label_y, label_x) * (180 / pi)  # Convert to degrees for text rotation
+  )
+cluster_labels$label_y[order(cluster_labels$label_y)][1:2]=cluster_labels$label_y[order(cluster_labels$label_y)][1:2]-2
+cluster_labels$label_y[order(cluster_labels$label_y)][5:6]=cluster_labels$label_y[order(cluster_labels$label_y)][5:6]+2
+cluster_labels$label_y[order(cluster_labels$label_y)][3:4]=cluster_labels$label_y[order(cluster_labels$label_y)][3:4]+3
+cluster_labels$label_x[cluster_labels$description=="mitochondrial\nprotein-containing\ncomplex"]=cluster_labels$label_x[cluster_labels$description=="mitochondrial\nprotein-containing\ncomplex"]-3
+cluster_labels$label_x[cluster_labels$description %in% c("cellular respiration","mitochondrial matrix")]=cluster_labels$label_x[cluster_labels$description %in% c("cellular respiration","mitochondrial matrix")]+2
+
+
+# Define colors for clusters
+cluster_colors <- setNames(c("#FFC0CB", "#ADD8E6", "#90EE90","purple","yellow","brown","gray"), levels(layout$description))
+
+# Plot the network
+ggraph(layout) +
+  # Background clusters
+  #geom_mark_hull(aes(x, y, group = description, fill = description),alpha = 0.2, color = NA, concavity = 5) +
+  geom_ellipse(data = ellipse_params, aes(x0 = center_x, y0 = center_y, a = width / 2, b = height / 2, fill = description, angle = 0),
+               alpha = 0.2, color = NA) +
+  scale_fill_manual(values = cluster_colors,guide="none") +
+
+  # Edges
+  geom_edge_link(color = "gray70", alpha = 0.2) +
+
+  # Nodes
+  geom_node_point(aes(color = log2FC), size = 6) +
+  scale_color_gradient2(low = "blue", mid = "white", high = "red", midpoint = 0,trans=scales::pseudo_log_trans(sigma = 1)) +
+
+  # Node labels
+  #geom_node_text(aes(label = name), vjust = -1.2, size = 5) +
+
+  # Cluster labels (placed at cluster centers)
+  #geom_text(data = cluster_positions, aes(x = cluster_x, y = cluster_y, label = description),fontface = "bold", size = 6, color = "black") +
+  #geom_text(data = cluster_labels, aes(x = label_x, y = label_y, label = description, angle = angle),fontface = "bold", size = 6, color = "black", hjust = 0.5) +
+  geom_text(data = cluster_labels, aes(x = label_x, y = label_y, label = description),fontface = "bold", size = 5, color = "black", hjust = 0.5) +
+  theme_void() +
+  theme(legend.position = "right",plot.title = element_text(hjust = 0.5),
+        panel.background = element_rect(fill = "white", color = NA),  # Set background to white
+        plot.background = element_rect(fill = "white", color = NA)) +  # Set background to white)) +
+  ggtitle("Sensory Neurons - 11FA vs 3C7 (Mitocarta)")
+ggsave("Neuron_11FAvs3C_PPI_mito.png",width = 8,height = 8)
+write.csv(dep_classes_top,"Neuron_11FAvs3C_PPI_mito.csv",row.names = F,quote = F)
+```
+###B. Fibroblasts (F90B is the disease line and GM01650 is the control line)
+```{r}
+df=data[abs(data$`log2fc Fibro F90B-GM1650`)>0.5 & data$`minus log10p Fibro F90B vs GM1650`>1.3 & !is.na(data$`Mitocarta protein name`),c("minus log10p Fibro F90B vs GM1650","log2fc Fibro F90B-GM1650","Gene names")] 
+entrez_dep <- mapIds(org.Hs.eg.db, keys = df$`Gene names`, column = "ENTREZID", keytype = "SYMBOL", multiVals = "first")
+colnames(df)=c("pval","log2FC","gene")
+# Perform GO enrichment analysis
+ego_dep <- enrichGO(gene = entrez_dep, OrgDb = org.Hs.eg.db, keyType = "ENTREZID", ont = "ALL", pvalueCutoff = 0.05)
+# Plot results
+barplot(ego_dep, showCategory = 10)
+dotplot(ego_dep)
+#assign each protein in dep to the top GO term
+dep_classes <- ego_dep@result %>%
+  separate_rows(geneID, sep = "/") %>%
+  mutate(geneID = as.numeric(geneID)) %>%
+  filter(geneID %in% ego_dep@gene) %>%
+  group_by(geneID) %>%
+  slice_min(order_by = p.adjust, n = 1) %>%
+  ungroup() %>%
+  dplyr::select(entrez_dep=geneID,Ontology=ONTOLOGY,GOterm=ID,description=Description)
+dep_classes_top=dep_classes[dep_classes$description %in% ego_dep@result$Description[order(ego_dep@result$p.adjust)][1:10],]
+dep_classes_top=merge(cbind(entrez_dep,df),dep_classes_top)
+dep_classes_top$description=gsub("mitochondrial inner","mitochondrial\ninner",dep_classes_top$description)
+dep_classes_top=dep_classes_top[-which(dep_classes_top$gene=="TRAP1" & dep_classes_top$GOterm=="GO:0005743"),]
+
+mapped_dep <- string_db$map(data.frame(dep_classes_top), "gene",  removeUnmappedRows = TRUE)
+
+#rbioapi
+proteins_mapped <- rba_string_map_ids(ids = dep_classes_top$gene,species = 9606)
+#network (interactions only among the proteins in our network)
+int_net <- rba_string_interactions_network(ids = proteins_mapped$stringId,
+                                          species = 9606,
+                                         required_score = 500)
+dep_classes_top=merge(data.frame(stringid=unique(c(int_net$stringId_A,int_net$stringId_B)),gene=unique(c(int_net$preferredName_A,int_net$preferredName_B))),dep_classes_top,all=T)
+
+# Convert to igraph
+edges=data.frame(from=int_net$stringId_A,to=int_net$stringId_B)
+nodes=dep_classes_top[!is.na(dep_classes_top$stringid),c("stringid","description","log2FC")]
+graph <- graph_from_data_frame(edges, vertices = nodes)
+
+# Convert to tidygraph for easier plotting
+graph_tbl <- tidygraph::as_tbl_graph(graph) %>%
+  mutate(description = as.factor(description))
+
+# Determine cluster centers in a circular pattern
+n_clusters <- length(unique(nodes$description))
+cluster_positions <- tibble(
+  description = unique(nodes$description),
+  cluster_angle = seq(0, 2 * pi, length.out = n_clusters + 1)[-1],  # Equally spaced angles
+  cluster_x = cos(cluster_angle) * 10,  # Radius of 10
+  cluster_y = sin(cluster_angle) * 10
+)
+
+# Compute node layout: Assign nodes within their cluster's vicinity
+set.seed(123)  # Ensures reproducibility
+layout <- create_layout(graph_tbl, layout = "circle") %>%
+  left_join(cluster_positions, by = "description") %>%
+  mutate(
+    x = cluster_x + runif(n(), -2, 2),  # Spread nodes near their cluster center
+    y = cluster_y + runif(n(), -2, 2)
+  )
+
+# Compute ellipse sizes based on cluster spread
+ellipse_params <- layout %>%
+  group_by(description) %>%
+  summarise(
+    center_x = mean(x),
+    center_y = mean(y),
+    width = max(x) - min(x) + 2,  # Add padding
+    height = max(y) - min(y) + 2
+  )
+
+# Adjust cluster label positions slightly outward in a circular layout
+cluster_labels <- ellipse_params %>%
+  mutate(
+    label_x = center_x * 1.2,  # Push labels outward
+    label_y = center_y * 1.2,
+    angle = atan2(label_y, label_x) * (180 / pi)  # Convert to degrees for text rotation
+  )
+cluster_labels$label_y[order(cluster_labels$label_y)][1:2]=cluster_labels$label_y[order(cluster_labels$label_y)][1:2]-6
+cluster_labels$label_y[order(cluster_labels$label_y)][5:6]=cluster_labels$label_y[order(cluster_labels$label_y)][5:6]-4
+cluster_labels$label_x[cluster_labels$description %in% c("mitochondrial complex","nucleotide biosynthetic process")]=cluster_labels$label_x[cluster_labels$description %in% c("mitochondrial complex","nucleotide biosynthetic process")]+6
+cluster_labels$label_y[order(cluster_labels$label_y)][3:4]=cluster_labels$label_y[order(cluster_labels$label_y)][3:4]-7
+cluster_labels$label_x[order(cluster_labels$label_y)][3:4]=cluster_labels$label_x[order(cluster_labels$label_y)][3:4]-2
+cluster_labels$label_y[cluster_labels$description=="mitochondrial matrix"]=cluster_labels$label_y[cluster_labels$description=="mitochondrial matrix"]+4
+cluster_labels$label_x[cluster_labels$description=="mitochondrial matrix"]=cluster_labels$label_x[cluster_labels$description=="mitochondrial matrix"]+4
+
+
+# Define colors for clusters
+cluster_colors <- setNames(c("#FFC0CB", "#ADD8E6", "#90EE90","purple","yellow","brown"), levels(layout$description))
+
+# Plot the network
+ggraph(layout) +
+  # Background clusters
+  #geom_mark_hull(aes(x, y, group = description, fill = description),alpha = 0.2, color = NA, concavity = 5) +
+  geom_ellipse(data = ellipse_params, aes(x0 = center_x, y0 = center_y, a = width / 2, b = height / 2, fill = description, angle = 0),
+               alpha = 0.2, color = NA) +
+  scale_fill_manual(values = cluster_colors,guide="none") +
+
+  # Edges
+  geom_edge_link(color = "gray70", alpha = 0.2) +
+
+  # Nodes
+  geom_node_point(aes(color = log2FC), size = 6) +
+  scale_color_gradient2(low = "blue", mid = "white", high = "red", midpoint = 0,transform = scales::pseudo_log_trans(sigma = 1)) +
+
+  # Node labels
+  #geom_node_text(aes(label = name), vjust = -1.2, size = 5) +
+
+  # Cluster labels (placed at cluster centers)
+  #geom_text(data = cluster_positions, aes(x = cluster_x, y = cluster_y, label = description),fontface = "bold", size = 6, color = "black") +
+  #geom_text(data = cluster_labels, aes(x = label_x, y = label_y, label = description, angle = angle),fontface = "bold", size = 6, color = "black", hjust = 0.5) +
+  geom_text(data = cluster_labels, aes(x = label_x-2, y = label_y+4, label = description),fontface = "bold", size = 5, color = "black", hjust = 0.5) +
+  theme_void() +
+  theme(legend.position = "right",plot.title = element_text(hjust = 0.5),
+        panel.background = element_rect(fill = "white", color = NA),  # Set background to white
+        plot.background = element_rect(fill = "white", color = NA)) +  # Set background to white)) +
+  ggtitle("Fibroblast - F90B vs GM01650 (Mitocarta)")
+ggsave("Fibro_F90BvsGM01650_PPI_mito.png",width = 8,height = 8)
+write.csv(dep_classes_top,"Fibro_F90BvsGM01650_PPI_mito.csv",row.names = F,quote = F)
+```
+###C. Cardiomyocyte 11fa (disease) vs 3c7 (control)
+```{r}
+df=data[abs(data$`log2FC CM 11fa dmso - 3C7 dmso`)>0.5 & data$`minus log10 p CM 11FA dmso vs 3c7 dmso`>1.3  & !is.na(data$`Mitocarta protein name`),c("minus log10 p CM 11FA dmso vs 3c7 dmso","log2FC CM 11fa dmso - 3C7 dmso","Gene names")] 
+entrez_dep <- mapIds(org.Hs.eg.db, keys = df$`Gene names`, column = "ENTREZID", keytype = "SYMBOL", multiVals = "first")
+colnames(df)=c("pval","log2FC","gene")
+# Perform GO enrichment analysis
+ego_dep <- enrichGO(gene = entrez_dep, OrgDb = org.Hs.eg.db, keyType = "ENTREZID", ont = "ALL", pvalueCutoff = 0.05)
+# Plot results
+barplot(ego_dep, showCategory = 10)
+dotplot(ego_dep)
+#assign each protein in dep to the top GO term
+dep_classes <- ego_dep@result %>%
+  separate_rows(geneID, sep = "/") %>%
+  mutate(geneID = as.numeric(geneID)) %>%
+  filter(geneID %in% ego_dep@gene) %>%
+  group_by(geneID) %>%
+  slice_min(order_by = p.adjust, n = 1) %>%
+  ungroup() %>%
+  dplyr::select(entrez_dep=geneID,Ontology=ONTOLOGY,GOterm=ID,description=Description)
+dep_classes_top=dep_classes[dep_classes$description %in% ego_dep@result$Description[order(ego_dep@result$p.adjust)][1:10],]
+dep_classes_top=merge(cbind(entrez_dep,df),dep_classes_top)
+dep_classes_top=dep_classes_top[!duplicated(dep_classes_top$gene),]
+dep_classes_top$description[grepl("purine-containing",dep_classes_top$description)]="purine nucleotide metabolic process"
+dep_classes_top$description[dep_classes_top$description=="purine nucleotide metabolic process"]="purine nucleotide\nmetabolic process"
+
+mapped_dep <- string_db$map(data.frame(dep_classes_top), "gene",  removeUnmappedRows = TRUE)
+
+#rbioapi
+proteins_mapped <- rba_string_map_ids(ids = dep_classes_top$gene,species = 9606)
+#network (interactions only among the proteins in our network)
+int_net <- rba_string_interactions_network(ids = proteins_mapped$stringId,
+                                          species = 9606,
+                                         required_score = 500)
+dep_classes_top=merge(data.frame(stringid=unique(c(int_net$stringId_A,int_net$stringId_B)),gene=unique(c(int_net$preferredName_A,int_net$preferredName_B))),dep_classes_top,all=T)
+
+# Convert to igraph
+edges=data.frame(from=int_net$stringId_A,to=int_net$stringId_B)
+nodes=dep_classes_top[!is.na(dep_classes_top$stringid),c("stringid","description","log2FC")]
+graph <- graph_from_data_frame(edges, vertices = nodes)
+
+# Convert to tidygraph for easier plotting
+graph_tbl <- tidygraph::as_tbl_graph(graph) %>%
+  mutate(description = as.factor(description))
+
+# Determine cluster centers in a circular pattern
+n_clusters <- length(unique(nodes$description))
+cluster_positions <- tibble(
+  description = unique(nodes$description),
+  cluster_angle = seq(0, 2 * pi, length.out = n_clusters + 1)[-1],  # Equally spaced angles
+  cluster_x = cos(cluster_angle) * 10,  # Radius of 10
+  cluster_y = sin(cluster_angle) * 10
+)
+
+# Compute node layout: Assign nodes within their cluster's vicinity
+set.seed(123)  # Ensures reproducibility
+layout <- create_layout(graph_tbl, layout = "circle") %>%
+  left_join(cluster_positions, by = "description") %>%
+  mutate(
+    x = cluster_x + runif(n(), -2, 2),  # Spread nodes near their cluster center
+    y = cluster_y + runif(n(), -2, 2)
+  )
+
+# Compute ellipse sizes based on cluster spread
+ellipse_params <- layout %>%
+  group_by(description) %>%
+  summarise(
+    center_x = mean(x),
+    center_y = mean(y),
+    width = max(x) - min(x) + 2,  # Add padding
+    height = max(y) - min(y) + 2
+  )
+
+# Adjust cluster label positions slightly outward in a circular layout
+cluster_labels <- ellipse_params %>%
+  mutate(
+    label_x = center_x * 1.2,  # Push labels outward
+    label_y = center_y * 1.2,
+    angle = atan2(label_y, label_x) * (180 / pi)  # Convert to degrees for text rotation
+  )
+cluster_labels$label_y[order(cluster_labels$label_y)][1:2]=cluster_labels$label_y[order(cluster_labels$label_y)][1:2]-6
+cluster_labels$label_y[order(cluster_labels$label_y)][5:6]=cluster_labels$label_y[order(cluster_labels$label_y)][5:6]-4
+cluster_labels$label_y[order(cluster_labels$label_y)][3:4]=cluster_labels$label_y[order(cluster_labels$label_y)][3:4]-7
+cluster_labels$label_x[order(cluster_labels$label_y)][3:4]=cluster_labels$label_x[order(cluster_labels$label_y)][3:4]-2
+cluster_labels$label_y[cluster_labels$description=="mitochondrial matrix"]=cluster_labels$label_y[cluster_labels$description=="mitochondrial matrix"]+2 
+cluster_labels$label_y[cluster_labels$description=="mitochondrial inner membrane"]=cluster_labels$label_y[cluster_labels$description=="mitochondrial inner membrane"]+5
+cluster_labels$label_x[cluster_labels$description=="mitochondrial inner membrane"]=cluster_labels$label_x[cluster_labels$description=="mitochondrial inner membrane"]+7
+cluster_labels$label_x[cluster_labels$description=="cellular respiration"]=cluster_labels$label_x[cluster_labels$description=="cellular respiration"]+4
+
+# Define colors for clusters
+cluster_colors <- setNames(c("#FFC0CB", "#ADD8E6", "#90EE90","purple","yellow","brown"), levels(layout$description))
+
+# Plot the network
+ggraph(layout) +
+  # Background clusters
+  #geom_mark_hull(aes(x, y, group = description, fill = description),alpha = 0.2, color = NA, concavity = 5) +
+  geom_ellipse(data = ellipse_params, aes(x0 = center_x, y0 = center_y, a = width / 2, b = height / 2, fill = description, angle = 0),
+               alpha = 0.2, color = NA) +
+  scale_fill_manual(values = cluster_colors,guide="none") +
+
+  # Edges
+  geom_edge_link(color = "gray70", alpha = 0.2) +
+
+  # Nodes
+  geom_node_point(aes(color = log2FC), size = 6) +
+  scale_color_gradient2(low = "blue", mid = "white", high = "red", midpoint = 0,transform = scales::pseudo_log_trans(sigma = 1)) +
+
+  # Node labels
+  #geom_node_text(aes(label = name), vjust = -1.2, size = 5) +
+
+  # Cluster labels (placed at cluster centers)
+  #geom_text(data = cluster_positions, aes(x = cluster_x, y = cluster_y, label = description),fontface = "bold", size = 6, color = "black") +
+  #geom_text(data = cluster_labels, aes(x = label_x, y = label_y, label = description, angle = angle),fontface = "bold", size = 6, color = "black", hjust = 0.5) +
+  geom_text(data = cluster_labels, aes(x = label_x-2, y = label_y+4, label = description),fontface = "bold", size = 5, color = "black", hjust = 0.5) +
+  theme_void() +
+  theme(legend.position = "right",plot.title = element_text(hjust = 0.5),
+        panel.background = element_rect(fill = "white", color = NA),  # Set background to white
+        plot.background = element_rect(fill = "white", color = NA)) +  # Set background to white)) +
+  ggtitle("Cardiomyocyte - 11FA vs 3C7 (Mitocarta)")
+ggsave("Cardiomyocyte_11FAvs3C_PPI.png_PPI_mito.png",width = 8,height = 8)
+write.csv(dep_classes_top,"Cardiomyocyte_11FAvs3C_PPI_mito.csv",row.names = F,quote = F)
+```
+#"DEP graph"
+##WHOLE PROTEOME
+###Sensory neurons (11FA DMSO vs MR3 only) FC 1.3
+```{r}
+df=data[abs(data$`log2fc Neu 11fa mr3-11fa dmso`)>log2(1.3) & data$`minus log10p Neu 11fa MR3 vs 11fa dmso`>1.0969 & is.na(data$`Mitocarta protein name`),c("minus log10p Neu 11fa MR3 vs 11fa dmso","log2fc Neu 11fa mr3-11fa dmso","Gene names")] 
+colnames(df)=c("pval","log2FC","gene")
+entrez_dep <- mapIds(org.Hs.eg.db, keys = df$gene, column = "ENTREZID", keytype = "SYMBOL", multiVals = "first")
+# Perform GO enrichment analysis
+ego_dep <- enrichGO(gene = entrez_dep, OrgDb = org.Hs.eg.db, keyType = "ENTREZID", ont = "ALL", pvalueCutoff = 0.05)
+# Plot results
+barplot(ego_dep, showCategory = 10)
+dotplot(ego_dep)
+#assign each protein in dep to the top GO term
+dep_classes <- ego_dep@result %>%
+  separate_rows(geneID, sep = "/") %>%
+  mutate(geneID = as.numeric(geneID)) %>%
+  filter(geneID %in% ego_dep@gene) %>%
+  group_by(geneID) %>%
+  slice_min(order_by = p.adjust, n = 1) %>%
+  ungroup() %>%
+  dplyr::select(entrez_dep=geneID,Ontology=ONTOLOGY,GOterm=ID,description=Description)
+dep_classes_top=dep_classes[dep_classes$description %in% ego_dep@result$Description[order(ego_dep@result$p.adjust)][1:10],]
+dep_classes_top=merge(cbind(entrez_dep,df),dep_classes_top)
+
+#cell-substrate and focal adhesion are all duplicated
+dep_classes_top=dep_classes_top[!duplicated(dep_classes_top$entrez_dep),]
+dep_classes_top$description=gsub("supramolecular ","",dep_classes_top$description)
+dep_classes_top$description=gsub("fiber","Fiber",dep_classes_top$description)
+mapped_dep <- string_db$map(data.frame(dep_classes_top), "gene",  removeUnmappedRows = TRUE)
+
+#rbioapi
+proteins_mapped <- rba_string_map_ids(ids = dep_classes_top$gene,species = 9606)
+proteins_mapped$gene=proteins_mapped$preferredName
+#network (interactions only among the proteins in our network)
+int_net <- rba_string_interactions_network(ids = proteins_mapped$stringId,
+                                          species = 9606,
+                                         required_score = 500)
+dep_classes_top=merge(dep_classes_top,proteins_mapped[,c("stringId","gene")])
+
+# Convert to igraph
+edges=data.frame(from=int_net$stringId_A,to=int_net$stringId_B)
+nodes=dep_classes_top[!is.na(dep_classes_top$stringId),c("stringId","description","log2FC")]
+nodes$idx[order(nodes$description)]=0:nrow(nodes)-1
+nodes=merge(proteins_mapped[,c("stringId","gene")],nodes)
+
+#DEP GRAPH
+nodes$xnode=(nodes$idx+1)/nrow(nodes)*2*pi
+nodes$xnode[order(nodes$idx)]=seq(0, 2 * pi, length.out = nrow(nodes)+1)[-1]  
+radius=1
+label_offset=1.05
+nodes=nodes%>%
+  mutate(
+    y = radius * cos(xnode),
+    x = radius * sin(xnode),
+    label_x =label_offset * sin(xnode),
+    label_y= label_offset * cos(xnode),
+    hjust=ifelse(xnode > pi/2 & xnode<3/2*pi,0.6,0.4),
+    vjust=0.5
+  ) #x for sin and y for cos will match the order of points in coord_fixed with the order in coord_polar 
+nodes$hjust[c(which.min(abs(nodes$xnode-pi/2)),which.min(abs(nodes$xnode-pi/2*3)))]=0.5
+
+links= edges %>%
+  left_join(nodes, by = c("from" = "stringId")) %>%   # Join to get definition for id1
+  rename(xfrom = x,yfrom=y,genefrom=gene) %>% #mutate(xfrom=1*cos(xfrom), yfrom=1*sin(xfrom)) %>%
+  left_join(nodes, by = c("to" = "stringId")) %>%   # Join to get definition for id2
+  rename(xto = x,yto=y,geneto=gene) %>% #mutate(xto=1*cos(xto), yto=1*sin(xto)) %>%
+  select(from, to,xfrom,xto,yfrom,yto,genefrom,geneto)  # Keep only the updated columns
+
+rect=nodes %>% group_by(description) %>% 
+  summarize(xmin=min(xnode),xmax=max(xnode))
+
+p1=ggplot(nodes, aes(x, y)) + 
+    geom_point(shape=21,aes(fill=log2FC),size=6) +scale_fill_gradient2(low = "blue", mid = "white", high = "red", midpoint = 0,transform = scales::pseudo_log_trans(sigma = 1),guide=guide_colorbar(barwidth = 10, barheight = 1,direction = "horizontal"))+
+  geom_text(aes(label=gene,x = label_x, y = label_y, hjust = hjust, vjust = vjust), size = 2.5)+
+  geom_segment(data=links,aes(x = xfrom, xend = xto, y = yfrom, yend = yto), linewidth = 1, color = "gray",alpha=0.2)+#geom_text(aes(label = idx), vjust = -1) 
+    coord_fixed()+theme_void()+theme(legend.position = c(0.5,0.2))+
+  scale_y_continuous(limits = c(-2, 2))+
+  scale_color_continuous(guide = "none") +  # Remove color legend
+  #scale_fill_continuous(guide = "none") +  # Remove fill legend
+    guides(size = guide_legend())
+  
+ p2= ggplot(nodes[order(nodes$idx),], aes(xnode, 1))+
+    geom_point(shape=21,size=6,alpha=0) +
+  geom_rect(data=rect,aes(xmin=xmin,xmax=xmax,ymin=1.15,ymax=1.32,fill=description),inherit.aes = FALSE)+
+    geom_textpath(aes(x=xnode,y=1.4,label = description,color=description), linetype = 0, size = 4,upright = F)+
+    coord_polar()+theme_void()+theme(legend.position = "bottom")+scale_y_continuous(limits = c(-1.4, 1.4)) +
+    scale_color_discrete(guide = "none") +  # Remove color legend
+  scale_fill_discrete(guide = "none") +  # Remove fill legend
+    guides(size = guide_legend())+expand_limits(x=0)
+  
+
+ggdraw(ylim = c(0,1.1)) + #increase or reduce the size of the whole plotting are without changing the individual plots
+  #draw_plot(p2,scale = 0.875)+
+  draw_plot(p2)+#,scale = 1.292)+  # Adjust scale, x, y, width, height for position
+  draw_plot(p1,scale=1.49) 
+  
+ggsave("Neuron_11FA-M3vsDMSO-DEPgraph_FC13_label.pdf",height = 8,width = 8)
+```
+###Sensory neurons (11FA DMSO vs MR3 only) FC 1.1
+```{r}
+df=data[abs(data$`log2fc Neu 11fa mr3-11fa dmso`)>log2(1.1) & data$`minus log10p Neu 11fa MR3 vs 11fa dmso`>1.0969 & is.na(data$`Mitocarta protein name`),c("minus log10p Neu 11fa MR3 vs 11fa dmso","log2fc Neu 11fa mr3-11fa dmso","Gene names")] 
+colnames(df)=c("pval","log2FC","gene")
+entrez_dep <- mapIds(org.Hs.eg.db, keys = df$gene, column = "ENTREZID", keytype = "SYMBOL", multiVals = "first")
+# Perform GO enrichment analysis
+ego_dep <- enrichGO(gene = entrez_dep, OrgDb = org.Hs.eg.db, keyType = "ENTREZID", ont = "ALL", pvalueCutoff = 0.05)
+# Plot results
+barplot(ego_dep, showCategory = 10)
+dotplot(ego_dep)
+#assign each protein in dep to the top GO term
+dep_classes <- ego_dep@result %>%
+  separate_rows(geneID, sep = "/") %>%
+  mutate(geneID = as.numeric(geneID)) %>%
+  filter(geneID %in% ego_dep@gene) %>%
+  group_by(geneID) %>%
+  slice_min(order_by = p.adjust, n = 1) %>%
+  ungroup() %>%
+  dplyr::select(entrez_dep=geneID,Ontology=ONTOLOGY,GOterm=ID,description=Description)
+dep_classes_top=dep_classes[dep_classes$description %in% ego_dep@result$Description[order(ego_dep@result$p.adjust)][1:10],]
+dep_classes_top=merge(cbind(entrez_dep,df),dep_classes_top)
+
+#cell-substrate and focal adhesion are all duplicated
+dep_classes_top=dep_classes_top[!duplicated(dep_classes_top$entrez_dep),]
+dep_classes_top$description[grepl("secretory|pigment|vesicle|melanosome",dep_classes_top$description)]="pigment granule"
+dep_classes_top$description[grepl("ficolin",dep_classes_top$description)]="Ficolin-1-rich granule"
+mapped_dep <- string_db$map(data.frame(dep_classes_top), "gene",  removeUnmappedRows = TRUE)
+
+#rbioapi
+proteins_mapped <- rba_string_map_ids(ids = dep_classes_top$gene,species = 9606)
+proteins_mapped$gene=proteins_mapped$preferredName
+#network (interactions only among the proteins in our network)
+int_net <- rba_string_interactions_network(ids = proteins_mapped$stringId,
+                                          species = 9606,
+                                         required_score = 500)
+dep_classes_top=merge(dep_classes_top,proteins_mapped[,c("stringId","gene")])
+
+# Convert to igraph
+edges=data.frame(from=int_net$stringId_A,to=int_net$stringId_B)
+nodes=dep_classes_top[!is.na(dep_classes_top$stringId),c("stringId","description","log2FC")]
+nodes$idx[order(nodes$description)]=0:nrow(nodes)-1
+nodes=merge(proteins_mapped[,c("stringId","gene")],nodes)
+
+#DEP GRAPH
+nodes$xnode=(nodes$idx+1)/nrow(nodes)*2*pi
+nodes$xnode[order(nodes$idx)]=seq(0, 2 * pi, length.out = nrow(nodes)+1)[-1]  
+radius=1
+label_offset=1.05
+nodes=nodes%>%
+  mutate(
+    y = radius * cos(xnode),
+    x = radius * sin(xnode),
+    label_x =label_offset * sin(xnode),
+    label_y= label_offset * cos(xnode),
+    hjust=ifelse(xnode > pi/2 & xnode<3/2*pi,0.6,0.4),
+    #vjust=0.5,
+    vjust=ifelse(xnode>7*pi/8 & xnode<9*pi/8,-0.5,ifelse(xnode>15*pi/8 | xnode<1*pi/8,1,0.5)),
+    angle=ifelse(xnode>7*pi/8 & xnode<9*pi/8,90,ifelse(xnode>15*pi/8 | xnode<1*pi/8,90,0))
+  ) #x for sin and y for cos will match the order of points in coord_fixed with the order in coord_polar 
+nodes$hjust[c(which.min(abs(nodes$xnode-pi/2)),which.min(abs(nodes$xnode-pi/2*3)))]=0.5
+
+links= edges %>%
+  left_join(nodes, by = c("from" = "stringId")) %>%   # Join to get definition for id1
+  rename(xfrom = x,yfrom=y,genefrom=gene) %>% #mutate(xfrom=1*cos(xfrom), yfrom=1*sin(xfrom)) %>%
+  left_join(nodes, by = c("to" = "stringId")) %>%   # Join to get definition for id2
+  rename(xto = x,yto=y,geneto=gene) %>% #mutate(xto=1*cos(xto), yto=1*sin(xto)) %>%
+  select(from, to,xfrom,xto,yfrom,yto,genefrom,geneto)  # Keep only the updated columns
+
+rect=nodes %>% group_by(description) %>% 
+  summarize(xmin=min(xnode),xmax=max(xnode))
+
+p1=ggplot(nodes, aes(x, y)) + 
+    geom_point(shape=21,aes(fill=log2FC),size=6) +scale_fill_gradient2(low = "blue", mid = "white", high = "red", midpoint = 0,transform = scales::pseudo_log_trans(sigma = 1),guide=guide_colorbar(barwidth = 10, barheight = 1,direction = "horizontal"))+
+  geom_text(aes(label=gene,x = label_x, y = label_y, hjust = hjust, vjust = vjust,angle=angle), size = 2.5)+
+  geom_segment(data=links,aes(x = xfrom, xend = xto, y = yfrom, yend = yto), linewidth = 1, color = "gray",alpha=0.2)+#geom_text(aes(label = idx), vjust = -1) 
+    coord_fixed()+theme_void()+theme(legend.position = c(0.5,0.2))+
+  scale_y_continuous(limits = c(-2, 2))+
+  scale_color_continuous(guide = "none") +  # Remove color legend
+  #scale_fill_continuous(guide = "none") +  # Remove fill legend
+    guides(size = guide_legend())
+  
+ p2= ggplot(nodes[order(nodes$idx),], aes(xnode, 1))+
+    geom_point(shape=21,size=6,alpha=0) +
+  geom_rect(data=rect,aes(xmin=xmin,xmax=xmax,ymin=1.15,ymax=1.32,fill=description),inherit.aes = FALSE)+
+    geom_textpath(aes(x=xnode,y=1.4,label = description,color=description), linetype = 0, size = 4,upright = F)+
+    coord_polar()+theme_void()+theme(legend.position = "bottom")+scale_y_continuous(limits = c(-1.4, 1.4)) +
+    scale_color_discrete(guide = "none") +  # Remove color legend
+  scale_fill_discrete(guide = "none") +  # Remove fill legend
+    guides(size = guide_legend())+expand_limits(x=0)
+  
+ggdraw(ylim = c(0,1.1)) + #increase or reduce the size of the whole plotting are without changing the individual plots
+  #draw_plot(p2,scale = 0.875)+
+  draw_plot(p2)+#,scale = 1.292)+  # Adjust scale, x, y, width, height for position
+  draw_plot(p1,scale=1.49)
+  
+ggsave("Neuron_11FA-M3vsDMSO-DEPgraph_FC11_label.pdf",height = 8,width = 8)
+```
+###cardiomyocyte (11FA DMSO vs MR3 only) FC 1.3
+```{r}
+df=data[abs(data$`log2fc CM 11FA MR3 - 11FA DMSO`)>log2(1.3) & data$`minus log10p CM 11FA mr3 vs 11fa dmso`>1.0969 & is.na(data$`Mitocarta protein name`),c("minus log10p CM 11FA mr3 vs 11fa dmso","log2fc CM 11FA MR3 - 11FA DMSO","Gene names")] 
+colnames(df)=c("pval","log2FC","gene")
+entrez_dep <- mapIds(org.Hs.eg.db, keys = df$gene, column = "ENTREZID", keytype = "SYMBOL", multiVals = "first")
+# Perform GO enrichment analysis
+ego_dep <- enrichGO(gene = entrez_dep, OrgDb = org.Hs.eg.db, keyType = "ENTREZID", ont = "ALL", pvalueCutoff = 0.05)
+# Plot results
+barplot(ego_dep, showCategory = 10)
+dotplot(ego_dep)
+#assign each protein in dep to the top GO term
+dep_classes <- ego_dep@result %>%
+  separate_rows(geneID, sep = "/") %>%
+  mutate(geneID = as.numeric(geneID)) %>%
+  filter(geneID %in% ego_dep@gene) %>%
+  group_by(geneID) %>%
+  slice_min(order_by = p.adjust, n = 1) %>%
+  ungroup() %>%
+  dplyr::select(entrez_dep=geneID,Ontology=ONTOLOGY,GOterm=ID,description=Description)
+dep_classes_top=dep_classes[dep_classes$description %in% ego_dep@result$Description[order(ego_dep@result$p.adjust)][1:10],]
+dep_classes_top=merge(cbind(entrez_dep,df),dep_classes_top)
+
+#cell-substrate and focal adhesion are all duplicated
+dep_classes_top=dep_classes_top[!duplicated(dep_classes_top$entrez_dep),]
+dep_classes_top$description[grepl("membrane",dep_classes_top$description)]="coated membrane"
+dep_classes_top$description[grepl("vesicle",dep_classes_top$description)]="coated vesicle"
+dep_classes_top$description=gsub("muscle system process","muscle contraction",dep_classes_top$description)
+mapped_dep <- string_db$map(data.frame(dep_classes_top), "gene",  removeUnmappedRows = TRUE)
+
+#rbioapi
+proteins_mapped <- rba_string_map_ids(ids = dep_classes_top$gene,species = 9606)
+proteins_mapped$gene=proteins_mapped$preferredName
+#network (interactions only among the proteins in our network)
+int_net <- rba_string_interactions_network(ids = proteins_mapped$stringId,
+                                          species = 9606,
+                                         required_score = 500)
+dep_classes_top=merge(dep_classes_top,proteins_mapped[,c("stringId","gene")])
+
+# Convert to igraph
+edges=data.frame(from=int_net$stringId_A,to=int_net$stringId_B)
+nodes=dep_classes_top[!is.na(dep_classes_top$stringId),c("stringId","description","log2FC")]
+nodes$idx[order(nodes$description)]=0:nrow(nodes)-1
+nodes=merge(proteins_mapped[,c("stringId","gene")],nodes)
+
+#DEP GRAPH
+nodes$xnode=(nodes$idx+1)/nrow(nodes)*2*pi
+nodes$xnode[order(nodes$idx)]=seq(0, 2 * pi, length.out = nrow(nodes)+1)[-1]
+radius=1
+label_offset=1.05
+nodes=nodes%>%
+  mutate(
+    y = radius * cos(xnode),
+    x = radius * sin(xnode),
+    label_x =label_offset * sin(xnode),
+    label_y= label_offset * cos(xnode),
+    hjust=ifelse(xnode > pi/2 & xnode<3/2*pi,0.6,0.4),
+    vjust=0.5
+  )
+nodes$hjust[c(which.min(abs(nodes$xnode-pi/2)),which.min(abs(nodes$xnode-pi/2*3)))]=0.5
+
+links= edges %>%
+  left_join(nodes, by = c("from" = "stringId")) %>%   # Join to get definition for id1
+  rename(xfrom = x,yfrom=y,genefrom=gene) %>% #mutate(xfrom=1*cos(xfrom), yfrom=1*sin(xfrom)) %>%
+  left_join(nodes, by = c("to" = "stringId")) %>%   # Join to get definition for id2
+  rename(xto = x,yto=y,geneto=gene) %>% #mutate(xto=1*cos(xto), yto=1*sin(xto)) %>%
+  select(from, to,xfrom,xto,yfrom,yto,genefrom,geneto)  # Keep only the updated columns
+
+rect=nodes %>% group_by(description) %>% 
+  summarize(xmin=min(xnode),xmax=max(xnode))
+
+p1=ggplot(nodes, aes(x, y)) + 
+    geom_point(shape=21,aes(fill=log2FC),size=6) +scale_fill_gradient2(low = "blue", mid = "white", high = "red", midpoint = 0,transform = scales::pseudo_log_trans(sigma = 1),guide=guide_colorbar(barwidth = 10, barheight = 1,direction = "horizontal"))+
+  geom_text(aes(label=gene,x = label_x, y = label_y, hjust = hjust, vjust = vjust), size = 2.5)+
+  geom_segment(data=links,aes(x = xfrom, xend = xto, y = yfrom, yend = yto), linewidth = 1, color = "gray",alpha=0.2)+#geom_text(aes(label = idx), vjust = -1) 
+    coord_fixed()+theme_void()+theme(legend.position = c(0.5,0.2))+
+  scale_y_continuous(limits = c(-2, 2))+
+  scale_color_continuous(guide = "none") +  # Remove color legend
+  #scale_fill_continuous(guide = "none") +  # Remove fill legend
+    guides(size = guide_legend())
+  
+ p2= ggplot(nodes[order(nodes$idx),], aes(xnode, 1))+
+    geom_point(shape=21,size=6,alpha=0) +
+  geom_rect(data=rect,aes(xmin=xmin,xmax=xmax,ymin=1.15,ymax=1.32,fill=description),inherit.aes = FALSE)+
+    geom_textpath(aes(x=xnode,y=1.4,label = description,color=description), linetype = 0, size = 4,upright = F)+
+    coord_polar()+theme_void()+theme(legend.position = "bottom")+scale_y_continuous(limits = c(-1.4, 1.4)) +
+    scale_color_discrete(guide = "none") +  # Remove color legend
+  scale_fill_discrete(guide = "none") +  # Remove fill legend
+    guides(size = guide_legend())+expand_limits(x=0)
+  
+ggdraw(ylim = c(0,1.1)) + #increase or reduce the size of the whole plotting are without changing the individual plots
+  #draw_plot(p2,scale = 0.875)+
+  draw_plot(p2)+#,scale = 1.292)+  # Adjust scale, x, y, width, height for position
+  draw_plot(p1,scale=1.49)
+  
+ggsave("CM_11FA-M3vsDMSO-DEPgraph_FC13_label.pdf",height = 8,width = 8)
+```
+###Cardiomyocyte (11FA DMSO vs MR3 only) FC 1.1
+```{r}
+df=data[abs(data$`log2fc CM 11FA MR3 - 11FA DMSO`)>log2(1.1) & data$`minus log10p CM 11FA mr3 vs 11fa dmso`>1.0969 & is.na(data$`Mitocarta protein name`),c("minus log10p CM 11FA mr3 vs 11fa dmso","log2fc CM 11FA MR3 - 11FA DMSO","Gene names")]
+colnames(df)=c("pval","log2FC","gene")
+entrez_dep <- mapIds(org.Hs.eg.db, keys = df$gene, column = "ENTREZID", keytype = "SYMBOL", multiVals = "first")
+# Perform GO enrichment analysis
+ego_dep <- enrichGO(gene = entrez_dep, OrgDb = org.Hs.eg.db, keyType = "ENTREZID", ont = "ALL", pvalueCutoff = 0.05)
+# Plot results
+barplot(ego_dep, showCategory = 10)
+dotplot(ego_dep)
+#assign each protein in dep to the top GO term
+dep_classes <- ego_dep@result %>%
+  separate_rows(geneID, sep = "/") %>%
+  mutate(geneID = as.numeric(geneID)) %>%
+  filter(geneID %in% ego_dep@gene) %>%
+  group_by(geneID) %>%
+  slice_min(order_by = p.adjust, n = 1) %>%
+  ungroup() %>%
+  dplyr::select(entrez_dep=geneID,Ontology=ONTOLOGY,GOterm=ID,description=Description)
+dep_classes_top=dep_classes[dep_classes$description %in% ego_dep@result$Description[order(ego_dep@result$p.adjust)][1:10],]
+dep_classes_top=merge(cbind(entrez_dep,df),dep_classes_top)
+
+#cell-substrate and focal adhesion are all duplicated
+dep_classes_top=dep_classes_top[!duplicated(dep_classes_top$entrez_dep),]
+dep_classes_top$description[grepl("process",dep_classes_top$description)]="muscle contraction"
+dep_classes_top$description[grepl("ficolin",dep_classes_top$description)]="Ficolin-1-rich granule"
+mapped_dep <- string_db$map(data.frame(dep_classes_top), "gene",  removeUnmappedRows = TRUE)
+
+#rbioapi
+proteins_mapped <- rba_string_map_ids(ids = dep_classes_top$gene,species = 9606)
+proteins_mapped$gene=proteins_mapped$preferredName
+#network (interactions only among the proteins in our network)
+int_net <- rba_string_interactions_network(ids = proteins_mapped$stringId,
+                                          species = 9606,
+                                         required_score = 500)
+dep_classes_top=merge(dep_classes_top,proteins_mapped[,c("stringId","gene")])
+
+# Convert to igraph
+edges=data.frame(from=int_net$stringId_A,to=int_net$stringId_B)
+nodes=dep_classes_top[!is.na(dep_classes_top$stringId),c("stringId","description","log2FC")]
+nodes$idx[order(nodes$description)]=0:nrow(nodes)-1
+nodes=merge(proteins_mapped[,c("stringId","gene")],nodes)
+
+#DEP GRAPH
+nodes$xnode=(nodes$idx+1)/nrow(nodes)*2*pi
+nodes$xnode[order(nodes$idx)]=seq(0, 2 * pi, length.out = nrow(nodes)+1)[-1]
+radius=1
+label_offset=1.05
+nodes=nodes%>%
+  mutate(
+    y = radius * cos(xnode),
+    x = radius * sin(xnode),
+    label_x =label_offset * sin(xnode),
+    label_y= label_offset * cos(xnode),
+    hjust=ifelse(xnode > pi/2 & xnode<3/2*pi,0.6,0.4),
+    #vjust=0.5,
+    vjust=ifelse(xnode>7*pi/8 & xnode<9*pi/8,-0.5,ifelse(xnode>15*pi/8 | xnode<1*pi/8,1,0.5)),
+    angle=ifelse(xnode>7*pi/8 & xnode<9*pi/8,90,ifelse(xnode>15*pi/8 | xnode<1*pi/8,90,0))
+  ) #x for sin and y for cos will match the order of points in coord_fixed with the order in coord_polar 
+nodes$hjust[c(which.min(abs(nodes$xnode-pi/2)),which.min(abs(nodes$xnode-pi/2*3)))]=0.5
+
+links= edges %>%
+  left_join(nodes, by = c("from" = "stringId")) %>%   # Join to get definition for id1
+  rename(xfrom = x,yfrom=y,genefrom=gene) %>% #mutate(xfrom=1*cos(xfrom), yfrom=1*sin(xfrom)) %>%
+  left_join(nodes, by = c("to" = "stringId")) %>%   # Join to get definition for id2
+  rename(xto = x,yto=y,geneto=gene) %>% #mutate(xto=1*cos(xto), yto=1*sin(xto)) %>%
+  select(from, to,xfrom,xto,yfrom,yto,genefrom,geneto)  # Keep only the updated columns
+
+rect=nodes %>% group_by(description) %>% 
+  summarize(xmin=min(xnode),xmax=max(xnode))
+
+p1=ggplot(nodes, aes(x, y)) + 
+    geom_point(shape=21,aes(fill=log2FC),size=6) +scale_fill_gradient2(low = "blue", mid = "white", high = "red", midpoint = 0,transform = scales::pseudo_log_trans(sigma = 1),guide=guide_colorbar(barwidth = 10, barheight = 1,direction = "horizontal"))+
+  geom_text(aes(label=gene,x = label_x, y = label_y, hjust = hjust, vjust = vjust,angle=angle), size = 2.5)+
+  geom_segment(data=links,aes(x = xfrom, xend = xto, y = yfrom, yend = yto), linewidth = 1, color = "gray",alpha=0.2)+#geom_text(aes(label = idx), vjust = -1) 
+    coord_fixed()+theme_void()+theme(legend.position = c(0.5,0.2))+
+  scale_y_continuous(limits = c(-2, 2))+
+  scale_color_continuous(guide = "none") +  # Remove color legend
+  #scale_fill_continuous(guide = "none") +  # Remove fill legend
+    guides(size = guide_legend())
+  
+ p2= ggplot(nodes[order(nodes$idx),], aes(xnode, 1))+
+    geom_point(shape=21,size=6,alpha=0) +
+  geom_rect(data=rect,aes(xmin=xmin,xmax=xmax,ymin=1.15,ymax=1.32,fill=description),inherit.aes = FALSE)+
+    geom_textpath(aes(x=xnode,y=1.4,label = description,color=description), linetype = 0, size = 4,upright = F)+
+    coord_polar()+theme_void()+theme(legend.position = "bottom")+scale_y_continuous(limits = c(-1.4, 1.4)) +
+    scale_color_discrete(guide = "none") +  # Remove color legend
+  scale_fill_discrete(guide = "none") +  # Remove fill legend
+    guides(size = guide_legend())+expand_limits(x=0)
+  
+ggdraw(ylim = c(0,1.1)) + #increase or reduce the size of the whole plotting are without changing the individual plots
+  #draw_plot(p2,scale = 0.875)+
+  draw_plot(p2)+#,scale = 1.292)+  # Adjust scale, x, y, width, height for position
+  draw_plot(p1,scale=1.49)
+  
+ggsave("CM_11FA-M3vsDMSO-DEPgraph_FC11_label.pdf",height = 8,width = 8)
+```
+##MITOCARTA
+###Sensory neurons (11FA DMSO vs MR3 only) FC 1.3
+```{r}
+df=data[abs(data$`log2fc Neu 11fa mr3-11fa dmso`)>log2(1.3) & data$`minus log10p Neu 11fa MR3 vs 11fa dmso`>1.0969 & !is.na(data$`Mitocarta protein name`),c("minus log10p Neu 11fa MR3 vs 11fa dmso","log2fc Neu 11fa mr3-11fa dmso","Gene names")] 
+colnames(df)=c("pval","log2FC","gene")
+entrez_dep <- mapIds(org.Hs.eg.db, keys = df$gene, column = "ENTREZID", keytype = "SYMBOL", multiVals = "first")
+# Perform GO enrichment analysis
+ego_dep <- enrichGO(gene = entrez_dep, OrgDb = org.Hs.eg.db, keyType = "ENTREZID", ont = "ALL", pvalueCutoff = 0.05)
+# Plot results
+barplot(ego_dep, showCategory = 10)
+dotplot(ego_dep)
+#assign each protein in dep to the top GO term
+dep_classes <- ego_dep@result %>%
+  separate_rows(geneID, sep = "/") %>%
+  mutate(geneID = as.numeric(geneID)) %>%
+  filter(geneID %in% ego_dep@gene) %>%
+  group_by(geneID) %>%
+  slice_min(order_by = p.adjust, n = 1) %>%
+  ungroup() %>%
+  dplyr::select(entrez_dep=geneID,Ontology=ONTOLOGY,GOterm=ID,description=Description)
+dep_classes_top=dep_classes[dep_classes$description %in% ego_dep@result$Description[order(ego_dep@result$p.adjust)][1:10],]
+dep_classes_top=merge(cbind(entrez_dep,df),dep_classes_top)
+
+#cell-substrate and focal adhesion are all duplicated
+dep_classes_top=dep_classes_top[!duplicated(dep_classes_top$entrez_dep),]
+dep_classes_top=dep_classes_top[dep_classes_top$description!="protein localization to mitochondrion",]
+dep_classes_top$description=gsub("fiber","Fiber",dep_classes_top$description)
+mapped_dep <- string_db$map(data.frame(dep_classes_top), "gene",  removeUnmappedRows = TRUE)
+
+#rbioapi
+proteins_mapped <- rba_string_map_ids(ids = dep_classes_top$gene,species = 9606)
+proteins_mapped$gene=proteins_mapped$preferredName
+#network (interactions only among the proteins in our network)
+int_net <- rba_string_interactions_network(ids = proteins_mapped$stringId,
+                                          species = 9606,
+                                         required_score = 500)
+dep_classes_top=merge(dep_classes_top,proteins_mapped[,c("stringId","gene")])
+
+# Convert to igraph
+edges=data.frame(from=int_net$stringId_A,to=int_net$stringId_B)
+nodes=dep_classes_top[!is.na(dep_classes_top$stringId),c("stringId","description","log2FC")]
+nodes$idx[order(nodes$description)]=0:nrow(nodes)-1
+nodes=merge(proteins_mapped[,c("stringId","gene")],nodes)
+
+#DEP GRAPH
+nodes$xnode=(nodes$idx+1)/nrow(nodes)*2*pi
+nodes$xnode[order(nodes$idx)]=seq(0, 2 * pi, length.out = nrow(nodes)+1)[-1]
+radius=1
+label_offset=1.05
+nodes=nodes%>%
+  mutate(
+    y = radius * cos(xnode),
+    x = radius * sin(xnode),
+    label_x =label_offset * sin(xnode),
+    label_y= label_offset * cos(xnode),
+    hjust=ifelse(xnode > pi/2 & xnode<3/2*pi,0.6,0.4),
+    vjust=0.5
+  ) #x for sin and y for cos will match the order of points in coord_fixed with the order in coord_polar 
+nodes$hjust[c(which.min(abs(nodes$xnode-pi/2)),which.min(abs(nodes$xnode-pi/2*3)))]=0.5
+
+links= edges %>%
+  left_join(nodes, by = c("from" = "stringId")) %>%   # Join to get definition for id1
+  rename(xfrom = x,yfrom=y,genefrom=gene) %>% #mutate(xfrom=1*cos(xfrom), yfrom=1*sin(xfrom)) %>%
+  left_join(nodes, by = c("to" = "stringId")) %>%   # Join to get definition for id2
+  rename(xto = x,yto=y,geneto=gene) %>% #mutate(xto=1*cos(xto), yto=1*sin(xto)) %>%
+  select(from, to,xfrom,xto,yfrom,yto,genefrom,geneto)  # Keep only the updated columns
+
+rect=nodes %>% group_by(description) %>% 
+  summarize(xmin=min(xnode),xmax=max(xnode))
+
+p1=ggplot(nodes, aes(x, y)) + 
+    geom_point(shape=21,aes(fill=log2FC),size=6) +scale_fill_gradient2(low = "blue", mid = "white", high = "red", midpoint = 0,transform = scales::pseudo_log_trans(sigma = 1),guide=guide_colorbar(barwidth = 10, barheight = 1,direction = "horizontal"))+
+  geom_text(aes(label=gene,x = label_x, y = label_y, hjust = hjust, vjust = vjust), size = 2.5)+
+  geom_segment(data=links,aes(x = xfrom, xend = xto, y = yfrom, yend = yto), linewidth = 1, color = "gray",alpha=0.2)+#geom_text(aes(label = idx), vjust = -1) 
+    coord_fixed()+theme_void()+theme(legend.position = c(0.5,0.2))+
+  scale_y_continuous(limits = c(-2, 2))+
+  scale_color_continuous(guide = "none") +  # Remove color legend
+  #scale_fill_continuous(guide = "none") +  # Remove fill legend
+    guides(size = guide_legend())
+  
+ p2= ggplot(nodes[order(nodes$idx),], aes(xnode, 1))+
+    geom_point(shape=21,size=6,alpha=0) +
+  geom_rect(data=rect,aes(xmin=xmin,xmax=xmax,ymin=1.15,ymax=1.32,fill=description),inherit.aes = FALSE)+
+    geom_textpath(aes(x=xnode,y=1.4,label = description,color=description), linetype = 0, size = 4,upright = F)+
+    coord_polar()+theme_void()+theme(legend.position = "bottom")+scale_y_continuous(limits = c(-1.4, 1.4)) +
+    scale_color_discrete(guide = "none") +  # Remove color legend
+  scale_fill_discrete(guide = "none") +  # Remove fill legend
+    guides(size = guide_legend())+expand_limits(x=0)
+  
+ggdraw(ylim = c(0,1.1)) + #increase or reduce the size of the whole plotting are without changing the individual plots
+  #draw_plot(p2,scale = 0.875)+
+  draw_plot(p2)+#,scale = 1.292)+  # Adjust scale, x, y, width, height for position
+  draw_plot(p1,scale=1.49)
+  
+ggsave("Neuron_11FA-M3vsDMSO-DEPgraph_FC13_label_mito.pdf",height = 8,width = 8)
+```
+###Sensory neurons (11FA DMSO vs MR3 only) FC 1.1
+```{r}
+df=data[abs(data$`log2fc Neu 11fa mr3-11fa dmso`)>log2(1.1) & data$`minus log10p Neu 11fa MR3 vs 11fa dmso`>1.0969 & !is.na(data$`Mitocarta protein name`),c("minus log10p Neu 11fa MR3 vs 11fa dmso","log2fc Neu 11fa mr3-11fa dmso","Gene names")] 
+colnames(df)=c("pval","log2FC","gene")
+entrez_dep <- mapIds(org.Hs.eg.db, keys = df$gene, column = "ENTREZID", keytype = "SYMBOL", multiVals = "first")
+# Perform GO enrichment analysis
+ego_dep <- enrichGO(gene = entrez_dep, OrgDb = org.Hs.eg.db, keyType = "ENTREZID", ont = "ALL", pvalueCutoff = 0.05)
+# Plot results
+barplot(ego_dep, showCategory = 10)
+dotplot(ego_dep)
+#assign each protein in dep to the top GO term
+dep_classes <- ego_dep@result %>%
+  separate_rows(geneID, sep = "/") %>%
+  mutate(geneID = as.numeric(geneID)) %>%
+  filter(geneID %in% ego_dep@gene) %>%
+  group_by(geneID) %>%
+  slice_min(order_by = p.adjust, n = 1) %>%
+  ungroup() %>%
+  dplyr::select(entrez_dep=geneID,Ontology=ONTOLOGY,GOterm=ID,description=Description)
+dep_classes_top=dep_classes[dep_classes$description %in% ego_dep@result$Description[order(ego_dep@result$p.adjust)][1:10],]
+dep_classes_top=merge(cbind(entrez_dep,df),dep_classes_top)
+
+#cell-substrate and focal adhesion are all duplicated
+dep_classes_top=dep_classes_top[!duplicated(dep_classes_top$entrez_dep),]
+dep_classes_top=dep_classes_top[dep_classes_top$description!="protein localization to mitochondrion",]
+dep_classes_top$description=gsub("fiber","Fiber",dep_classes_top$description)
+mapped_dep <- string_db$map(data.frame(dep_classes_top), "gene",  removeUnmappedRows = TRUE)
+
+#rbioapi
+proteins_mapped <- rba_string_map_ids(ids = dep_classes_top$gene,species = 9606)
+proteins_mapped$gene=proteins_mapped$preferredName
+#network (interactions only among the proteins in our network)
+int_net <- rba_string_interactions_network(ids = proteins_mapped$stringId,
+                                          species = 9606,
+                                         required_score = 500)
+dep_classes_top=merge(dep_classes_top,proteins_mapped[,c("stringId","gene")])
+
+# Convert to igraph
+edges=data.frame(from=int_net$stringId_A,to=int_net$stringId_B)
+nodes=dep_classes_top[!is.na(dep_classes_top$stringId),c("stringId","description","log2FC")]
+nodes$idx[order(nodes$description)]=0:nrow(nodes)-1
+nodes=merge(proteins_mapped[,c("stringId","gene")],nodes)
+
+#DEP GRAPH
+nodes$xnode=(nodes$idx+1)/nrow(nodes)*2*pi
+nodes$xnode[order(nodes$idx)]=seq(0, 2 * pi, length.out = nrow(nodes)+1)[-1]
+radius=1
+label_offset=1.05
+nodes=nodes%>%
+  mutate(
+    y = radius * cos(xnode),
+    x = radius * sin(xnode),
+    label_x =label_offset * sin(xnode),
+    label_y= label_offset * cos(xnode),
+    hjust=ifelse(xnode > pi/2 & xnode<3/2*pi,0.6,0.4),
+    vjust=0.5
+  ) #x for sin and y for cos will match the order of points in coord_fixed with the order in coord_polar 
+nodes$hjust[c(which.min(abs(nodes$xnode-pi/2)),which.min(abs(nodes$xnode-pi/2*3)))]=0.5
+
+links= edges %>%
+  left_join(nodes, by = c("from" = "stringId")) %>%   # Join to get definition for id1
+  rename(xfrom = x,yfrom=y,genefrom=gene) %>% #mutate(xfrom=1*cos(xfrom), yfrom=1*sin(xfrom)) %>%
+  left_join(nodes, by = c("to" = "stringId")) %>%   # Join to get definition for id2
+  rename(xto = x,yto=y,geneto=gene) %>% #mutate(xto=1*cos(xto), yto=1*sin(xto)) %>%
+  select(from, to,xfrom,xto,yfrom,yto,genefrom,geneto)  # Keep only the updated columns
+
+rect=nodes %>% group_by(description) %>% 
+  summarize(xmin=min(xnode),xmax=max(xnode))
+
+p1=ggplot(nodes, aes(x, y)) + 
+    geom_point(shape=21,aes(fill=log2FC),size=6) +scale_fill_gradient2(low = "blue", mid = "white", high = "red", midpoint = 0,transform = scales::pseudo_log_trans(sigma = 1),guide=guide_colorbar(barwidth = 10, barheight = 1,direction = "horizontal"))+
+  geom_text(aes(label=gene,x = label_x, y = label_y, hjust = hjust, vjust = vjust), size = 2.5)+
+  geom_segment(data=links,aes(x = xfrom, xend = xto, y = yfrom, yend = yto), linewidth = 1, color = "gray",alpha=0.2)+#geom_text(aes(label = idx), vjust = -1) 
+    coord_fixed()+theme_void()+theme(legend.position = c(0.5,0.2))+
+  scale_y_continuous(limits = c(-2, 2))+
+  scale_color_continuous(guide = "none") +  # Remove color legend
+  #scale_fill_continuous(guide = "none") +  # Remove fill legend
+    guides(size = guide_legend())
+  
+ p2= ggplot(nodes[order(nodes$idx),], aes(xnode, 1))+
+    geom_point(shape=21,size=6,alpha=0) +
+  geom_rect(data=rect,aes(xmin=xmin,xmax=xmax,ymin=1.15,ymax=1.32,fill=description),inherit.aes = FALSE)+
+    geom_textpath(aes(x=xnode,y=1.4,label = description,color=description), linetype = 0, size = 4,upright = F)+
+    coord_polar()+theme_void()+theme(legend.position = "bottom")+scale_y_continuous(limits = c(-1.4, 1.4)) +
+    scale_color_discrete(guide = "none") +  # Remove color legend
+  scale_fill_discrete(guide = "none") +  # Remove fill legend
+    guides(size = guide_legend())+expand_limits(x=0)
+  
+ggdraw(ylim = c(0,1.1)) + #increase or reduce the size of the whole plotting are without changing the individual plots
+  #draw_plot(p2,scale = 0.875)+
+  draw_plot(p2)+#,scale = 1.292)+  # Adjust scale, x, y, width, height for position
+  draw_plot(p1,scale=1.49)
+  
+ggsave("Neuron_11FA-M3vsDMSO-DEPgraph_FC11_label_mito.pdf",height = 8,width = 8)
+```
+###cardiomyocyte (11FA DMSO vs MR3 only) FC 1.3
+```{r}
+df=data[abs(data$`log2fc CM 11FA MR3 - 11FA DMSO`)>log2(1.3) & data$`minus log10p CM 11FA mr3 vs 11fa dmso`>1.0969 & !is.na(data$`Mitocarta protein name`),c("minus log10p CM 11FA mr3 vs 11fa dmso","log2fc CM 11FA MR3 - 11FA DMSO","Gene names")] 
+colnames(df)=c("pval","log2FC","gene")
+entrez_dep <- mapIds(org.Hs.eg.db, keys = df$gene, column = "ENTREZID", keytype = "SYMBOL", multiVals = "first")
+# Perform GO enrichment analysis
+ego_dep <- enrichGO(gene = entrez_dep, OrgDb = org.Hs.eg.db, keyType = "ENTREZID", ont = "ALL", pvalueCutoff = 0.05)
+# Plot results
+barplot(ego_dep, showCategory = 10)
+dotplot(ego_dep)
+#assign each protein in dep to the top GO term
+dep_classes <- ego_dep@result %>%
+  separate_rows(geneID, sep = "/") %>%
+  mutate(geneID = as.numeric(geneID)) %>%
+  filter(geneID %in% ego_dep@gene) %>%
+  group_by(geneID) %>%
+  slice_min(order_by = p.adjust, n = 1) %>%
+  ungroup() %>%
+  dplyr::select(entrez_dep=geneID,Ontology=ONTOLOGY,GOterm=ID,description=Description)
+dep_classes_top=dep_classes[dep_classes$description %in% ego_dep@result$Description[order(ego_dep@result$p.adjust)][1:10],]
+dep_classes_top=merge(cbind(entrez_dep,df),dep_classes_top)
+
+#cell-substrate and focal adhesion are all duplicated
+dep_classes_top=dep_classes_top[!duplicated(dep_classes_top$entrez_dep),]
+dep_classes_top$description[grepl("membrane",dep_classes_top$description)]="coated membrane"
+dep_classes_top$description[grepl("vesicle",dep_classes_top$description)]="coated vesicle"
+dep_classes_top$description=gsub("muscle system process","muscle contraction",dep_classes_top$description)
+mapped_dep <- string_db$map(data.frame(dep_classes_top), "gene",  removeUnmappedRows = TRUE)
+
+#rbioapi
+proteins_mapped <- rba_string_map_ids(ids = dep_classes_top$gene,species = 9606)
+proteins_mapped$gene=proteins_mapped$preferredName
+#network (interactions only among the proteins in our network)
+int_net <- rba_string_interactions_network(ids = proteins_mapped$stringId,
+                                          species = 9606,
+                                         required_score = 500)
+dep_classes_top=merge(dep_classes_top,proteins_mapped[,c("stringId","gene")])
+
+# Convert to igraph
+edges=data.frame(from=int_net$stringId_A,to=int_net$stringId_B)
+nodes=dep_classes_top[!is.na(dep_classes_top$stringId),c("stringId","description","log2FC")]
+nodes$idx[order(nodes$description)]=0:nrow(nodes)-1
+nodes=merge(proteins_mapped[,c("stringId","gene")],nodes)
+
+#DEP GRAPH
+nodes$xnode=(nodes$idx+1)/nrow(nodes)*2*pi
+nodes$xnode[order(nodes$idx)]=seq(0, 2 * pi, length.out = nrow(nodes)+1)[-1]
+radius=1
+label_offset=1.05
+nodes=nodes%>%
+  mutate(
+    y = radius * cos(xnode),
+    x = radius * sin(xnode),
+    label_x =label_offset * sin(xnode),
+    label_y= label_offset * cos(xnode),
+    hjust=ifelse(xnode > pi/2 & xnode<3/2*pi,0.6,0.4),
+    vjust=0.5
+  )
+nodes$hjust[c(which.min(abs(nodes$xnode-pi/2)),which.min(abs(nodes$xnode-pi/2*3)))]=0.5
+
+links= edges %>%
+  left_join(nodes, by = c("from" = "stringId")) %>%   # Join to get definition for id1
+  rename(xfrom = x,yfrom=y,genefrom=gene) %>% #mutate(xfrom=1*cos(xfrom), yfrom=1*sin(xfrom)) %>%
+  left_join(nodes, by = c("to" = "stringId")) %>%   # Join to get definition for id2
+  rename(xto = x,yto=y,geneto=gene) %>% #mutate(xto=1*cos(xto), yto=1*sin(xto)) %>%
+  select(from, to,xfrom,xto,yfrom,yto,genefrom,geneto)  # Keep only the updated columns
+
+rect=nodes %>% group_by(description) %>% 
+  summarize(xmin=min(xnode),xmax=max(xnode))
+
+p1=ggplot(nodes, aes(x, y)) + 
+    geom_point(shape=21,aes(fill=log2FC),size=6) +scale_fill_gradient2(low = "blue", mid = "white", high = "red", midpoint = 0,transform = scales::pseudo_log_trans(sigma = 1),guide=guide_colorbar(barwidth = 10, barheight = 1,direction = "horizontal"))+
+  geom_text(aes(label=gene,x = label_x, y = label_y, hjust = hjust, vjust = vjust), size = 2.5)+
+  geom_segment(data=links,aes(x = xfrom, xend = xto, y = yfrom, yend = yto), linewidth = 1, color = "gray",alpha=0.2)+#geom_text(aes(label = idx), vjust = -1) 
+    coord_fixed()+theme_void()+theme(legend.position = c(0.5,0.2))+
+  scale_y_continuous(limits = c(-2, 2))+
+  scale_color_continuous(guide = "none") +  # Remove color legend
+  #scale_fill_continuous(guide = "none") +  # Remove fill legend
+    guides(size = guide_legend())
+  
+ p2= ggplot(nodes[order(nodes$idx),], aes(xnode, 1))+
+    geom_point(shape=21,size=6,alpha=0) +
+  geom_rect(data=rect,aes(xmin=xmin,xmax=xmax,ymin=1.15,ymax=1.32,fill=description),inherit.aes = FALSE)+
+    geom_textpath(aes(x=xnode,y=1.4,label = description,color=description), linetype = 0, size = 4,upright = F)+
+    coord_polar()+theme_void()+theme(legend.position = "bottom")+scale_y_continuous(limits = c(-1.4, 1.4)) +
+    scale_color_discrete(guide = "none") +  # Remove color legend
+  scale_fill_discrete(guide = "none") +  # Remove fill legend
+    guides(size = guide_legend())+expand_limits(x=0)
+  
+ggdraw(ylim = c(0,1.1)) + #increase or reduce the size of the whole plotting are without changing the individual plots
+  #draw_plot(p2,scale = 0.875)+
+  draw_plot(p2)+#,scale = 1.292)+  # Adjust scale, x, y, width, height for position
+  draw_plot(p1,scale=1.49)
+  
+ggsave("CM_11FA-M3vsDMSO-DEPgraph_FC13_label_mito.pdf",height = 8,width = 8)
+```
+###Cardiomyocyte (11FA DMSO vs MR3 only) FC 1.1
+```{r}
+df=data[abs(data$`log2fc CM 11FA MR3 - 11FA DMSO`)>log2(1.1) & data$`minus log10p CM 11FA mr3 vs 11fa dmso`>1.0969 & !is.na(data$`Mitocarta protein name`),c("minus log10p CM 11FA mr3 vs 11fa dmso","log2fc CM 11FA MR3 - 11FA DMSO","Gene names")] 
+colnames(df)=c("pval","log2FC","gene")
+entrez_dep <- mapIds(org.Hs.eg.db, keys = df$gene, column = "ENTREZID", keytype = "SYMBOL", multiVals = "first")
+# Perform GO enrichment analysis
+ego_dep <- enrichGO(gene = entrez_dep, OrgDb = org.Hs.eg.db, keyType = "ENTREZID", ont = "ALL", pvalueCutoff = 0.05)
+# Plot results
+barplot(ego_dep, showCategory = 10)
+dotplot(ego_dep)
+#assign each protein in dep to the top GO term
+dep_classes <- ego_dep@result %>%
+  separate_rows(geneID, sep = "/") %>%
+  mutate(geneID = as.numeric(geneID)) %>%
+  filter(geneID %in% ego_dep@gene) %>%
+  group_by(geneID) %>%
+  slice_min(order_by = p.adjust, n = 1) %>%
+  ungroup() %>%
+  dplyr::select(entrez_dep=geneID,Ontology=ONTOLOGY,GOterm=ID,description=Description)
+dep_classes_top=dep_classes[dep_classes$description %in% ego_dep@result$Description[order(ego_dep@result$p.adjust)][1:10],]
+dep_classes_top=merge(cbind(entrez_dep,df),dep_classes_top)
+
+#cell-substrate and focal adhesion are all duplicated
+dep_classes_top=dep_classes_top[!duplicated(dep_classes_top$entrez_dep),]
+mapped_dep <- string_db$map(data.frame(dep_classes_top), "gene",  removeUnmappedRows = TRUE)
+
+#rbioapi
+proteins_mapped <- rba_string_map_ids(ids = dep_classes_top$gene,species = 9606)
+proteins_mapped$gene=proteins_mapped$preferredName
+#network (interactions only among the proteins in our network)
+int_net <- rba_string_interactions_network(ids = proteins_mapped$stringId,
+                                          species = 9606,
+                                         required_score = 500)
+dep_classes_top=merge(dep_classes_top,proteins_mapped[,c("stringId","gene")])
+
+# Convert to igraph
+edges=data.frame(from=int_net$stringId_A,to=int_net$stringId_B)
+nodes=dep_classes_top[!is.na(dep_classes_top$stringId),c("stringId","description","log2FC")]
+nodes$idx[order(nodes$description)]=0:nrow(nodes)-1
+nodes=merge(proteins_mapped[,c("stringId","gene")],nodes)
+
+#DEP GRAPH
+nodes$xnode=(nodes$idx+1)/nrow(nodes)*2*pi
+nodes$xnode[order(nodes$idx)]=seq(0, 2 * pi, length.out = nrow(nodes)+1)[-1]
+radius=1
+label_offset=1.05
+nodes=nodes%>%
+  mutate(
+    y = radius * cos(xnode),
+    x = radius * sin(xnode),
+    label_x =label_offset * sin(xnode),
+    label_y= label_offset * cos(xnode),
+    hjust=ifelse(xnode > pi/2 & xnode<3/2*pi,0.6,0.4),
+    #vjust=0.5,
+    vjust=ifelse(xnode>7*pi/8 & xnode<9*pi/8,-0.5,ifelse(xnode>15*pi/8 | xnode<1*pi/8,1,0.5)),
+    angle=ifelse(xnode>7*pi/8 & xnode<9*pi/8,90,ifelse(xnode>15*pi/8 | xnode<1*pi/8,90,0))
+  )
+nodes$hjust[c(which.min(abs(nodes$xnode-pi/2)),which.min(abs(nodes$xnode-pi/2*3)))]=0.5
+
+links= edges %>%
+  left_join(nodes, by = c("from" = "stringId")) %>%   # Join to get definition for id1
+  rename(xfrom = x,yfrom=y,genefrom=gene) %>% #mutate(xfrom=1*cos(xfrom), yfrom=1*sin(xfrom)) %>%
+  left_join(nodes, by = c("to" = "stringId")) %>%   # Join to get definition for id2
+  rename(xto = x,yto=y,geneto=gene) %>% #mutate(xto=1*cos(xto), yto=1*sin(xto)) %>%
+  select(from, to,xfrom,xto,yfrom,yto,genefrom,geneto)  # Keep only the updated columns
+
+rect=nodes %>% group_by(description) %>% 
+  summarize(xmin=min(xnode),xmax=max(xnode))
+
+p1=ggplot(nodes, aes(x, y)) + 
+    geom_point(shape=21,aes(fill=log2FC),size=6) +scale_fill_gradient2(low = "blue", mid = "white", high = "red", midpoint = 0,transform = scales::pseudo_log_trans(sigma = 1),guide=guide_colorbar(barwidth = 10, barheight = 1,direction = "horizontal"))+
+  geom_text(aes(label=gene,x = label_x, y = label_y, hjust = hjust, vjust = vjust,angle=angle), size = 2.5)+
+  geom_segment(data=links,aes(x = xfrom, xend = xto, y = yfrom, yend = yto), linewidth = 1, color = "gray",alpha=0.2)+#geom_text(aes(label = idx), vjust = -1) 
+    coord_fixed()+theme_void()+theme(legend.position = c(0.5,0.2))+
+  scale_y_continuous(limits = c(-2, 2))+
+  scale_color_continuous(guide = "none") +  # Remove color legend
+  #scale_fill_continuous(guide = "none") +  # Remove fill legend
+    guides(size = guide_legend())
+  
+ p2= ggplot(nodes[order(nodes$idx),], aes(xnode, 1))+
+    geom_point(shape=21,size=6,alpha=0) +
+  geom_rect(data=rect,aes(xmin=xmin,xmax=xmax,ymin=1.15,ymax=1.32,fill=description),inherit.aes = FALSE)+
+    geom_textpath(aes(x=xnode,y=1.4,label = description,color=description), linetype = 0, size = 4,upright = F)+
+    coord_polar()+theme_void()+theme(legend.position = "bottom")+scale_y_continuous(limits = c(-1.4, 1.4)) +
+    scale_color_discrete(guide = "none") +  # Remove color legend
+  scale_fill_discrete(guide = "none") +  # Remove fill legend
+    guides(size = guide_legend())+expand_limits(x=0)
+  
+ggdraw(ylim = c(0,1.1)) + #increase or reduce the size of the whole plotting are without changing the individual plots
+  #draw_plot(p2,scale = 0.875)+
+  draw_plot(p2)+#,scale = 1.292)+  # Adjust scale, x, y, width, height for position
+  draw_plot(p1,scale=1.49)
+  
+ggsave("CM_11FA-M3vsDMSO-DEPgraph_FC11_label_mito.pdf",height = 8,width = 8)
+```
+#PATHWAYS RESCUED BY MR3
+##PROTEOME ONLY
+###A. Sensory neurons 11fa (disease) vs 3c7 (control) overlapping with 11FA DMSO vs MR3 only (FC 1.1)
+```{r}
+df=merge(data[abs(data$`log2fc Neu 11FA DMSO - 3C7 DMSO`)>log2(1.5) & data$`minus log10p Neu 11FA DMSO - 3C7 DMSO`>1.3 ,c("log2fc Neu 11FA DMSO - 3C7 DMSO","minus log10p Neu 11FA DMSO - 3C7 DMSO","Gene names")],
+         data[abs(data$`log2fc Neu 11fa mr3-11fa dmso`)>log2(1.1) & data$`minus log10p Neu 11fa MR3 vs 11fa dmso`>1.0969,c("log2fc Neu 11fa mr3-11fa dmso","minus log10p Neu 11fa MR3 vs 11fa dmso","Gene names")]) %>% dplyr::filter(`log2fc Neu 11FA DMSO - 3C7 DMSO` * `log2fc Neu 11fa mr3-11fa dmso`<0)
+colnames(df)=c("gene","log2fcFA","pvalFA","log2fcMR3","pvalMR3")
+
+df$entrez_dep <- mapIds(org.Hs.eg.db, keys = df$gene, column = "ENTREZID", keytype = "SYMBOL", multiVals = "first")
+
+#assign some pathways from those previously identified
+pathways=merge(all=T,by="entrez_dep",suffix=c(".fa",".mr3"),
+read.csv("Neuron_11FAvs3C_PPI.csv")%>% filter(entrez_dep %in% df$entrez_dep),
+read.csv("Neuron_11FA-M3vsDMSO-DEPgraph_FC11_dep_classes_top.csv")%>% filter(entrez_dep %in% df$entrez_dep)) %>% 
+  mutate(description=ifelse(is.na(description.fa),description.mr3,description.fa))
+
+#assign the remaining proteins to pathways based on FA DEP
+fa=data[abs(data$`log2fc Neu 11FA DMSO - 3C7 DMSO`)>log2(1.5) & data$`minus log10p Neu 11FA DMSO - 3C7 DMSO`>1.3 & is.na(data$`Mitocarta protein name`),c("log2fc Neu 11FA DMSO - 3C7 DMSO","minus log10p Neu 11FA DMSO - 3C7 DMSO","Gene names")]
+entrez_dep <- mapIds(org.Hs.eg.db, keys = fa$`Gene names`, column = "ENTREZID", keytype = "SYMBOL", multiVals = "first")
+# Perform GO enrichment analysis
+ego_dep <- enrichGO(gene = entrez_dep, OrgDb = org.Hs.eg.db, keyType = "ENTREZID", ont = "ALL", pvalueCutoff = 0.05)
+# Plot results
+barplot(ego_dep, showCategory = 10)
+dotplot(ego_dep)
+#assign each protein in dep to the top GO term
+dep_classes <- ego_dep@result %>%
+  separate_rows(geneID, sep = "/") %>%
+  mutate(geneID = as.numeric(geneID)) %>%
+  filter(geneID %in% df$entrez_dep) %>%
+  group_by(geneID) %>%
+  group_modify(~ {
+    df <- .x
+    if (any(df$Description %in% pathways$description)) {
+      df <- df %>% filter(Description %in% pathways$description)
+    }
+    df %>% slice_min(order_by = p.adjust, n = 1)
+    #df %>% slice_max(order_by = Count, n = 1)
+  }) %>%
+  ungroup() %>%
+  dplyr::select(entrez_dep=geneID,Ontology=ONTOLOGY,GOterm=ID,description=Description)%>%
+  filter(entrez_dep %in% df$entrez_dep) %>% #select the rescued proteins
+  merge(.,pathways[,c("entrez_dep","description")],all=T,suffix=c(".new",".pathways"),by="entrez_dep")
+dep_classes_top=dep_classes %>% mutate(description=ifelse(is.na(description.pathways),description.new,description.pathways))%>%merge(.,df,all=T)
+dep_classes_top=dep_classes_top[!duplicated(dep_classes_top$gene) & !is.na(dep_classes_top$description),]
+dep_classes_top=dep_classes_top[!is.na(dep_classes_top$description.pathways) | dep_classes_top$description %in% unique(data.frame(table(dep_classes_top$description)) %>% filter(Freq>2) %>% pull(Var1)),]
+
+mapped_dep <- string_db$map(data.frame(dep_classes_top), "gene",  removeUnmappedRows = TRUE)
+
+#rbioapi
+proteins_mapped <- rba_string_map_ids(ids = dep_classes_top$gene,species = 9606)
+#network (interactions only among the proteins in our network)
+int_net <- rba_string_interactions_network(ids = proteins_mapped$stringId,
+                                          species = 9606,
+                                         required_score = 500)
+dep_classes_top=merge(data.frame(stringid=unique(c(int_net$stringId_A,int_net$stringId_B)),gene=unique(c(int_net$preferredName_A,int_net$preferredName_B))),dep_classes_top,all=T)
+
+
+# Convert to igraph
+edges=data.frame(from=int_net$stringId_A,to=int_net$stringId_B)
+#nodes=dep_classes_top[!is.na(dep_classes_top$stringid),c("stringid","description","log2fcFA","log2fcMR3","gene")] %>% rename(name=stringid)
+nodes=dep_classes_top[,c("stringid","description","log2fcFA","log2fcMR3","gene")] %>% rename(name=stringid) #includes all proteins, regardless of whether they have a string or not
+nodes$name[is.na(nodes$name)]=paste0("vertex",1:length(nodes$name[is.na(nodes$name)]))
+graph <- graph_from_data_frame(edges, vertices = nodes)
+
+# Convert to tidygraph for easier plotting
+graph_tbl <- tidygraph::as_tbl_graph(graph) %>%
+  mutate(description = as.factor(description))
+
+# Determine cluster centers in a circular pattern
+n_clusters <- length(unique(nodes$description))
+cluster_positions <- tibble(
+  description = unique(nodes$description),
+  cluster_angle = seq(0, 2 * pi, length.out = n_clusters + 1)[-1],  # Equally spaced angles
+  cluster_x = cos(cluster_angle) * 10,  # Radius of 10
+  cluster_y = sin(cluster_angle) * 10
+)
+
+# Compute node layout: Assign nodes within their cluster's vicinity
+set.seed(123)  # Ensures reproducibility
+layout <- create_layout(graph_tbl, layout = "circle") %>%
+  left_join(cluster_positions, by = "description") %>%
+  mutate(
+    x = cluster_x + runif(n(), -2, 2),  # Spread nodes near their cluster center
+    y = cluster_y + runif(n(), -2, 2)
+  )
+for (desc in unique(layout$description)) { #compute for each GO, the coordinates for each node so that they are distributed around the center of the ellipse/cluster, so you need to calculate angles which depend on the number of proteins in each GO. 
+  idx <- which(layout$description == desc)
+  k <- length(idx)
+  angles <- seq(0, 2*pi, length.out = k + 1)[-1]
+  r <- 2
+  layout$x[idx] <- layout$cluster_x[idx] + cos(angles) * r
+  layout$y[idx] <- layout$cluster_y[idx] + sin(angles) * r
+}
+
+# Compute ellipse sizes based on cluster spread
+ellipse_params <- layout %>%
+  group_by(description) %>%
+  summarise(
+    center_x = mean(x),
+    center_y = mean(y),
+    width = max(x) - min(x) + 2,  # Add padding
+    height = max(y) - min(y) + 2
+  )
+
+# Adjust cluster label positions slightly outward in a circular layout
+cluster_labels <- ellipse_params %>%
+  mutate(
+    label_x = center_x,  # Push labels outward
+    label_y = ifelse(description %in% c("spliceosomal complex","proteasome complex","secretory granule membrane"),center_y - height*3/5,center_y + height*3/5),
+    angle = atan2(label_y, label_x) * (180 / pi)  # Convert to degrees for text rotation
+  )
+cluster_labels$label_x[cluster_labels$description == "RNA localization"]=cluster_labels$label_x[cluster_labels$description == "RNA localization"]+2
+cluster_labels$description[cluster_labels$description == "spliceosomal complex"]="spliceosomal\ncomplex"
+cluster_labels$description[cluster_labels$description == "secretory granule membrane"]="secretory granule\nmembrane"
+
+# Define colors for clusters
+#cluster_colors <- setNames(c("coral2", "#ADD8E6", "#90EE90","purple","yellow","brown","gray","blue"), levels(layout$description))
+cluster_colors <- setNames(ggsci::pal_d3("category20")(length(unique(layout$description))), levels(layout$description))
+
+# Prepare node arcs
+node_arc <- layout %>%
+  mutate(
+    r = 0.3,               # radius of the node
+    start_FA = 0,       # semicircle start angle
+    end_FA = pi,       # semicircle end angle
+    start_AD = 0,
+    end_AD = -pi
+  )
+#layout=merge(dep_classes_top[,c("gene","stringid")] %>% rename(name=stringid),layout,all.y=T)
+node_arc=merge(dep_classes_top[,c("gene","stringid")] %>% rename(name=stringid),node_arc,all.y=T)
+# Plot the network
+ggraph(layout) +
+  geom_edge_link(color = "gray70", alpha = 0.2) +
+
+  # Background clusters
+  #geom_mark_hull(aes(x, y, group = description, fill = description),alpha = 0.2, color = NA, concavity = 5) +
+  geom_ellipse(data = ellipse_params, aes(x0 = center_x, y0 = center_y, a = width / 2, b = height / 2, fill = description, angle = 0),
+               alpha = 0.2, color = NA) +
+  scale_fill_manual(values = cluster_colors,name=NULL,guide="none") +
+  # Edges
+  geom_edge_link(color = "gray70", alpha = 0.2) +
+ggnewscale::new_scale_fill() +
+  # Node labels
+  # FA half
+  geom_arc_bar(data = node_arc,aes(x0 = x, y0 = y,r0 = 0, r = r,start = start_FA, end = end_FA,fill = log2fcFA), color = "black",alpha = 1) +
+  # AD half
+  geom_arc_bar(data = node_arc,aes(x0 = x, y0 = y,r0 = 0, r = r,start = start_AD, end = end_AD,fill = log2fcMR3), color = "black",alpha = 1) +
+  geom_node_text(data = node_arc,aes(label = gene), vjust = -1, size = 3, fontface = "bold") +
+  # Continuous color scale
+  scale_fill_gradient2(name = "log2FC",low = "blue", mid = "white", high = "red", midpoint = 0,trans=scales::pseudo_log_trans(sigma = 1))+
+  geom_text(data = cluster_labels, aes(x = label_x, y = label_y, label = description),fontface = "bold", size = 5, color = "black", hjust = 0.5) +
+  theme_void() +
+  theme(legend.position = "right",plot.title = element_text(hjust = 0.5),
+        panel.background = element_rect(fill = "white", color = NA),  # Set background to white
+        plot.background = element_rect(fill = "white", color = NA)) +  # Set background to white)) +
+  ggtitle("Sensory Neurons - Rescued proteins")
+ggsave("Neuron_rescued_PPI_GB2.pdf",width = 10,height = 8)
+write.csv(dep_classes_top,"Neuron_rescued_PPI.csv",row.names = F,quote = F)
+write.csv(merge(df,dep_classes_top[,colnames(dep_classes_top)[!(grepl("new|pathway",colnames(dep_classes_top)))]],all.x=T),"Neuron_rescued_PPI_GB.csv",row.names = F,quote = F)
+```
+###B. CM 11fa (disease) vs 3c7 (control) overlapping with 11FA DMSO vs MR3 only (FC 1.1)
+```{r}
+df=merge(data[abs(data$`log2FC CM 11fa dmso - 3C7 dmso`)>log2(1.5) & data$`minus log10 p CM 11FA dmso vs 3c7 dmso`>1.3 ,c("log2FC CM 11fa dmso - 3C7 dmso","minus log10 p CM 11FA dmso vs 3c7 dmso","Gene names")],
+         data[abs(data$`log2fc CM 11FA MR3 - 11FA DMSO`)>log2(1.1) & data$`minus log10p CM 11FA mr3 vs 11fa dmso`>1.0969,c("log2fc CM 11FA MR3 - 11FA DMSO","minus log10p CM 11FA mr3 vs 11fa dmso","Gene names")]) %>% dplyr::filter(`log2FC CM 11fa dmso - 3C7 dmso` * `log2fc CM 11FA MR3 - 11FA DMSO`<0)
+colnames(df)=c("gene","log2fcFA","pvalFA","log2fcMR3","pvalMR3")
+
+df$entrez_dep <- mapIds(org.Hs.eg.db, keys = df$gene, column = "ENTREZID", keytype = "SYMBOL", multiVals = "first")
+
+#assign some pathways from those previously identified
+pathways=merge(all=T,by="entrez_dep",suffix=c(".fa",".mr3"),
+read.csv("Cardiomyocyte_11FAvs3C_PPI.csv")%>% filter(entrez_dep %in% df$entrez_dep),
+read.csv("CM_11FA-M3vsDMSO-DEPgraph_FC11_dep_classes_top.csv")%>% filter(entrez_dep %in% df$entrez_dep)) %>% 
+  mutate(description=ifelse(is.na(description.fa),description.mr3,description.fa))
+
+#assign the remaining proteins to pathways based on FA DEP
+fa=data[abs(data$`log2FC CM 11fa dmso - 3C7 dmso`)>log2(1.5) & data$`minus log10 p CM 11FA dmso vs 3c7 dmso`>1.3 & is.na(data$`Mitocarta protein name`),c("log2FC CM 11fa dmso - 3C7 dmso","minus log10 p CM 11FA dmso vs 3c7 dmso","Gene names")]
+entrez_dep <- mapIds(org.Hs.eg.db, keys = fa$`Gene names`, column = "ENTREZID", keytype = "SYMBOL", multiVals = "first")
+# Perform GO enrichment analysis
+ego_dep <- enrichGO(gene = entrez_dep, OrgDb = org.Hs.eg.db, keyType = "ENTREZID", ont = "ALL", pvalueCutoff = 0.05)
+# Plot results
+barplot(ego_dep, showCategory = 10)
+dotplot(ego_dep)
+#assign each protein in dep to the top GO term
+dep_classes <- ego_dep@result %>%
+  separate_rows(geneID, sep = "/") %>%
+  mutate(geneID = as.numeric(geneID)) %>%
+  filter(geneID %in% df$entrez_dep) %>%
+  group_by(geneID) %>%
+  group_modify(~ {
+    df <- .x
+    if (any(df$Description %in% pathways$description)) {
+      df <- df %>% filter(Description %in% pathways$description)
+    }
+    df %>% slice_min(order_by = p.adjust, n = 1)
+    #df %>% slice_max(order_by = Count, n = 1)
+  }) %>%
+  ungroup() %>%
+  dplyr::select(entrez_dep=geneID,Ontology=ONTOLOGY,GOterm=ID,description=Description)%>%
+  filter(entrez_dep %in% df$entrez_dep) %>% #select the rescued proteins
+  merge(.,pathways[,c("entrez_dep","description")],all=T,suffix=c(".new",".pathways"),by="entrez_dep")
+dep_classes_top=dep_classes %>% mutate(description=ifelse(is.na(description.pathways),description.new,description.pathways))%>%merge(.,df,all=T)
+dep_classes_top=dep_classes_top[!duplicated(dep_classes_top$gene) & !is.na(dep_classes_top$description),]
+dep_classes_top=dep_classes_top[!is.na(dep_classes_top$description.pathways) | dep_classes_top$description %in% unique(data.frame(table(dep_classes_top$description)) %>% filter(Freq>2) %>% pull(Var1)),]
+
+mapped_dep <- string_db$map(data.frame(dep_classes_top), "gene",  removeUnmappedRows = TRUE)
+
+#rbioapi
+proteins_mapped <- rba_string_map_ids(ids = dep_classes_top$gene,species = 9606)
+#network (interactions only among the proteins in our network)
+int_net <- rba_string_interactions_network(ids = proteins_mapped$stringId,
+                                          species = 9606,
+                                         required_score = 500)
+dep_classes_top=merge(data.frame(stringid=unique(c(int_net$stringId_A,int_net$stringId_B)),gene=unique(c(int_net$preferredName_A,int_net$preferredName_B))),dep_classes_top,all=T)
+
+
+# Convert to igraph
+edges=data.frame(from=int_net$stringId_A,to=int_net$stringId_B)
+#nodes=dep_classes_top[!is.na(dep_classes_top$stringid),c("stringid","description","log2fcFA","log2fcMR3")]
+nodes=dep_classes_top[,c("stringid","description","log2fcFA","log2fcMR3","gene")] %>% rename(name=stringid) #includes all proteins, regardless of whether they have a string or not
+nodes$name[is.na(nodes$name)]=paste0("vertex",1:length(nodes$name[is.na(nodes$name)]))
+graph <- graph_from_data_frame(edges, vertices = nodes)
+
+# Convert to tidygraph for easier plotting
+graph_tbl <- tidygraph::as_tbl_graph(graph) %>%
+  mutate(description = as.factor(description))
+
+# Determine cluster centers in a circular pattern
+n_clusters <- length(unique(nodes$description))
+cluster_positions <- tibble(
+  description = unique(nodes$description),
+  cluster_angle = seq(0, 2 * pi, length.out = n_clusters + 1)[-1],  # Equally spaced angles
+  cluster_x = cos(cluster_angle) * 10,  # Radius of 10
+  cluster_y = sin(cluster_angle) * 10
+)
+# Count nodes per cluster
+cluster_counts <- nodes %>% count(description, name = "n_nodes")
+# Join counts
+cluster_positions <- cluster_positions %>% left_join(cluster_counts, by = "description")
+
+# Compute node layout: Assign nodes within their cluster's vicinity
+set.seed(123)  # Ensures reproducibility
+layout <- create_layout(graph_tbl, layout = "circle") %>%
+  left_join(cluster_positions, by = "description") %>%
+  mutate(
+    x = cluster_x + runif(n(), -2, 2),  # Spread nodes near their cluster center
+    y = cluster_y + runif(n(), -2, 2)
+  )
+for (desc in unique(layout$description)) { #compute for each GO, the coordinates for each node so that they are distributed around the center of the ellipse/cluster, so you need to calculate angles which depend on the number of proteins in each GO. 
+  idx <- which(layout$description == desc)
+  k <- length(idx)
+  angles <- seq(0, 2*pi, length.out = k + 1)[-1]
+  r <- 2
+  layout$x[idx] <- layout$cluster_x[idx] + cos(angles) * r
+  layout$y[idx] <- layout$cluster_y[idx] + sin(angles) * r
+}
+
+
+# Compute ellipse sizes based on cluster spread
+ellipse_params <- layout %>%
+  group_by(description) %>%
+  summarise(
+    center_x = mean(x),
+    center_y = mean(y),
+    width = max(x) - min(x) + 2,  # Add padding
+    height = max(y) - min(y) + 2
+  )
+
+# Adjust cluster label positions slightly outward in a circular layout
+cluster_labels <- ellipse_params %>%
+  mutate(
+    label_x = center_x,  # Push labels outward
+    #label_y = ifelse(description %in% c("endoplasmic reticulum lumen"),center_y - height*3/5,center_y + height*3/5),
+    label_y=center_y + height*3/5,
+    angle = atan2(label_y, label_x) * (180 / pi)  # Convert to degrees for text rotation
+  )
+cluster_labels$description[cluster_labels$description %in% c("endoplasmic reticulum lumen")]=c("endoplasmic reticulum\nlumen")
+
+
+# Define colors for clusters
+#cluster_colors <- setNames(c("coral2", "#ADD8E6", "#90EE90","purple","yellow","brown","gray","blue"), levels(layout$description))
+cluster_colors <- setNames(ggsci::pal_d3("category20")(length(unique(layout$description))), levels(layout$description))
+
+# Prepare node arcs
+node_arc <- layout %>%
+  mutate(
+    r = 0.3,               # radius of the node
+    start_FA = 0,       # semicircle start angle
+    end_FA = pi,       # semicircle end angle
+    start_AD = 0,
+    end_AD = -pi
+  )
+node_arc=merge(dep_classes_top[,c("gene","stringid")] %>% rename(name=stringid),node_arc,all.y=T)
+# Plot the network
+ggraph(layout) +
+  geom_edge_link(color = "gray70", alpha = 0.2) +
+
+  # Background clusters
+  #geom_mark_hull(aes(x, y, group = description, fill = description),alpha = 0.2, color = NA, concavity = 5) +
+  geom_ellipse(data = ellipse_params, aes(x0 = center_x, y0 = center_y, a = width / 2, b = height / 2, fill = description, angle = 0),
+               alpha = 0.2, color = NA) +
+  scale_fill_manual(values = cluster_colors,name=NULL,guide="none") +
+  # Edges
+  geom_edge_link(color = "gray70", alpha = 0.2) +
+ggnewscale::new_scale_fill() +
+  # Node labels
+  # FA half
+  geom_arc_bar(data = node_arc,aes(x0 = x, y0 = y,r0 = 0, r = r,start = start_FA, end = end_FA,fill = log2fcFA), color = "black",alpha = 1) +
+  # AD half
+  geom_arc_bar(data = node_arc,aes(x0 = x, y0 = y,r0 = 0, r = r,start = start_AD, end = end_AD,fill = log2fcMR3), color = "black",alpha = 1) +
+  geom_node_text(data = node_arc,aes(label = gene), vjust = -1, size = 3, fontface = "bold") +
+  geom_text(data = cluster_labels, aes(x = label_x, y = label_y, label = description),fontface = "bold", size = 5, color = "black", hjust = 0.5) +
+  # Continuous color scale
+  scale_fill_gradient2(name = "log2FC",low = "blue", mid = "white", high = "red", midpoint = 0,trans=scales::pseudo_log_trans(sigma = 1))+
+  theme_void() +
+  theme(legend.position = "right",plot.title = element_text(hjust = 0.5),
+        panel.background = element_rect(fill = "white", color = NA),  # Set background to white
+        plot.background = element_rect(fill = "white", color = NA)) +  # Set background to white)) +
+  ggtitle("CM Neurons - Rescued proteins")
+ggsave("CM_rescued_PPI_GB2.pdf",width = 10,height = 8)
+write.csv(dep_classes_top,"CM_rescued_PPI.csv",row.names = F,quote = F)
+write.csv(merge(df,dep_classes_top[,colnames(dep_classes_top)[!(grepl("new|pathway",colnames(dep_classes_top)))]],all.x=T),"CM_rescued_PPI_GB.csv",row.names = F,quote = F)
+```
+
+
+
